@@ -49,3 +49,5 @@ from the GitHub Releases page. Android 8.0+ (API 26).
 ## License
 
 MIT — see [LICENSE](LICENSE).
+
+Developed by MR Karan
