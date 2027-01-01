@@ -1,23 +1,31 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="com.focusgrove.app"
-    android:versionCode="39"
-    android:versionName="39.0">
+    android:versionCode="44"
+    android:versionName="44.0">
 
     <!--
-      No uses-permission declared at all: no INTERNET, no storage, no contacts,
-      no QUERY_ALL_PACKAGES. App blocking uses an AccessibilityService that only
-      sees foreground package names (canRetrieveWindowContent=false).
-      The <queries> below lets the app list launchable apps for the block picker
-      without any permission.
+      v44: INTERNET is used for Google AdMob ads in the free
+      version (Premium never starts the ads SDK) and, only if the
+      user creates/signs in to a cloud account, Firebase Auth +
+      Firestore sync of their own focus data (users/{uid}).
+      No storage/contacts/QUERY_ALL_PACKAGES. App blocking uses an
+      AccessibilityService that only sees foreground package names
+      (canRetrieveWindowContent=false).
     -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="com.google.android.gms.permission.AD_ID" />
+    <uses-permission android:name="android.permission.ACCESS_ADSERVICES_AD_ID" />
+    <uses-permission android:name="android.permission.ACCESS_ADSERVICES_ATTRIBUTION" />
+    <uses-permission android:name="android.permission.ACCESS_ADSERVICES_TOPICS" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <!-- Screen Time: signature-level permission, granted by the user in
-         Settings > Usage access. Still NO internet or dangerous permissions. -->
+         Settings > Usage access. -->
     <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS" />
     <!-- Local reminders/timer notification (Android 13+ runtime permission). -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
-    <!-- Foreground service so timer + ambient keep running in background.
-         Normal (non-dangerous) permissions; still NO internet. -->
+    <!-- Foreground service so timer + ambient keep running in background. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
@@ -33,6 +41,27 @@
         </intent>
         <intent>
             <action android:name="android.intent.action.DIAL" />
+        </intent>
+        <!-- AdMob: browser / Custom Tabs / MRAID visibility -->
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <category android:name="android.intent.category.BROWSABLE" />
+            <data android:scheme="https" />
+        </intent>
+        <intent>
+            <action android:name="android.support.customtabs.action.CustomTabsService" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.INSERT" />
+            <data android:mimeType="vnd.android.cursor.dir/event" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="sms" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.DIAL" />
+            <data android:path="tel:" />
         </intent>
     </queries>
 
@@ -95,5 +124,105 @@
                 android:name="android.accessibilityservice"
                 android:resource="@xml/accessibility_service_config" />
         </service>
+
+        <!-- ===== Google Mobile Ads SDK 23.6.0 (merged from AARs) ===== -->
+        <meta-data
+            android:name="com.google.android.gms.ads.APPLICATION_ID"
+            android:value="ca-app-pub-5066980538991472~3069992098" />
+        <meta-data
+            android:name="com.google.android.gms.version"
+            android:value="@integer/google_play_services_version" />
+        <uses-library android:name="android.ext.adservices" android:required="false" />
+        <activity
+            android:name="com.google.android.gms.ads.AdActivity"
+            android:configChanges="keyboard|keyboardHidden|orientation|screenLayout|uiMode|screenSize|smallestScreenSize"
+            android:exported="false"
+            android:theme="@android:style/Theme.Translucent" />
+        <activity
+            android:name="com.google.android.gms.ads.OutOfContextTestingActivity"
+            android:configChanges="keyboard|keyboardHidden|orientation|screenLayout|uiMode|screenSize|smallestScreenSize"
+            android:exported="false" />
+        <activity
+            android:name="com.google.android.gms.ads.NotificationHandlerActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:launchMode="singleTask"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+        <activity
+            android:name="com.google.android.gms.common.api.GoogleApiActivity"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar"
+            android:exported="false" />
+        <!-- MobileAdsInitProvider intentionally omitted: the SDK is
+             initialised manually in Ads.init() for free users only,
+             so Premium never starts it. -->
+        <service
+            android:name="com.google.android.gms.ads.AdService"
+            android:enabled="true"
+            android:exported="false" />
+        <property
+            android:name="android.adservices.AD_SERVICES_CONFIG"
+            android:resource="@xml/gma_ad_services_config" />
+        <!-- AndroidX Startup + WorkManager (AdMob dependency) -->
+        <provider
+            android:name="androidx.startup.InitializationProvider"
+            android:authorities="com.focusgrove.app.androidx-startup"
+            android:exported="false">
+            <meta-data
+                android:name="androidx.work.WorkManagerInitializer"
+                android:value="androidx.startup" />
+        </provider>
+        <service android:name="androidx.room.MultiInstanceInvalidationService"
+            android:directBootAware="true" android:exported="false" />
+        <service android:name="androidx.work.impl.background.systemalarm.SystemAlarmService"
+            android:directBootAware="false"
+            android:enabled="@bool/enable_system_alarm_service_default"
+            android:exported="false" />
+        <service android:name="androidx.work.impl.background.systemjob.SystemJobService"
+            android:directBootAware="false"
+            android:enabled="@bool/enable_system_job_service_default"
+            android:exported="true"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
+        <service android:name="androidx.work.impl.foreground.SystemForegroundService"
+            android:directBootAware="false"
+            android:enabled="@bool/enable_system_foreground_service_default"
+            android:exported="false" />
+        <receiver android:name="androidx.work.impl.utils.ForceStopRunnable$BroadcastReceiver"
+            android:directBootAware="false" android:enabled="true" android:exported="false" />
+        <receiver android:name="androidx.work.impl.background.systemalarm.ConstraintProxy$BatteryChargingProxy"
+            android:directBootAware="false" android:enabled="false" android:exported="false">
+            <intent-filter><action android:name="android.intent.action.ACTION_POWER_CONNECTED" />
+            <action android:name="android.intent.action.ACTION_POWER_DISCONNECTED" /></intent-filter>
+        </receiver>
+        <receiver android:name="androidx.work.impl.background.systemalarm.ConstraintProxy$BatteryNotLowProxy"
+            android:directBootAware="false" android:enabled="false" android:exported="false">
+            <intent-filter><action android:name="android.intent.action.BATTERY_OKAY" />
+            <action android:name="android.intent.action.BATTERY_LOW" /></intent-filter>
+        </receiver>
+        <receiver android:name="androidx.work.impl.background.systemalarm.ConstraintProxy$StorageNotLowProxy"
+            android:directBootAware="false" android:enabled="false" android:exported="false">
+            <intent-filter><action android:name="android.intent.action.DEVICE_STORAGE_LOW" />
+            <action android:name="android.intent.action.DEVICE_STORAGE_OK" /></intent-filter>
+        </receiver>
+        <receiver android:name="androidx.work.impl.background.systemalarm.ConstraintProxy$NetworkStateProxy"
+            android:directBootAware="false" android:enabled="false" android:exported="false">
+            <intent-filter><action android:name="android.net.conn.CONNECTIVITY_CHANGE" /></intent-filter>
+        </receiver>
+        <receiver android:name="androidx.work.impl.background.systemalarm.RescheduleReceiver"
+            android:directBootAware="false" android:enabled="false" android:exported="false">
+            <intent-filter><action android:name="android.intent.action.BOOT_COMPLETED" />
+            <action android:name="android.intent.action.TIME_SET" />
+            <action android:name="android.intent.action.TIMEZONE_CHANGED" /></intent-filter>
+        </receiver>
+        <receiver android:name="androidx.work.impl.background.systemalarm.ConstraintProxyUpdateReceiver"
+            android:directBootAware="false"
+            android:enabled="@bool/enable_system_alarm_service_default" android:exported="false">
+            <intent-filter><action android:name="androidx.work.impl.background.systemalarm.UpdateProxies" /></intent-filter>
+        </receiver>
+        <receiver android:name="androidx.work.impl.diagnostics.DiagnosticsReceiver"
+            android:directBootAware="false" android:enabled="true" android:exported="true"
+            android:permission="android.permission.DUMP">
+            <intent-filter><action android:name="androidx.work.diagnostics.REQUEST_DIAGNOSTICS" /></intent-filter>
+        </receiver>
     </application>
 </manifest>

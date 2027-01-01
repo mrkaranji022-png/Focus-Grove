@@ -1,4 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="accessibility_description">During a focus session, Focus Grove checks which app is open so it can block the apps you chose. It cannot read your screen or anything you type, works fully offline, and no data leaves your phone.</string>
+    <string name="accessibility_description">During a focus session, Focus Grove checks which app is open so it can block the apps you chose. It cannot read your screen or anything you type, blocking works offline, and this information never leaves your phone.</string>
 </resources>

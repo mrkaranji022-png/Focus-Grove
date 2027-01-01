@@ -77,3 +77,7 @@ the developer account exists and the release keystore is created and backed up.
 
 ## v39 listing additions
 Premium subscription (to configure in Play Console): ₹100/month, ₹499/6 months, ₹899/year; no ads. Premium unlocks extra trees/themes/sounds/clock faces, Insights, My Garden, Backup/export, Saved mixes, Streak freeze. Play Billing integration + products + release AAB still required before charging anyone.
+
+## v44 update (1 Jan 2027)
+- v44: 12 trees (1 free Oak, 11 Premium), 8 royal themes (1 free, 7 Premium), Google AdMob ads in free version only (Premium ad-free), optional Firebase email/password cloud account with sync/restore. APK `Focus Grove.apk`, 5,666,717 bytes, SHA-256 0653dc7dd8dcb00a6c9d4e46cd854b3e5f221ba6a34e90d44a2bb2118bedf71d.
+- NOTE: AdMob/Firebase are proprietary Google services — F-Droid main repo will likely reject; IzzyOnDroid may accept with anti-feature notes. Orion/GitHub release route unaffected.

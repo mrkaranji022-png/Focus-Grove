@@ -8,7 +8,7 @@ user's name, and nothing was sent to sketchy APK sites.
 - APK belongs in GitHub **Releases** (binary). The connected GitHub tool can
   push text files but cannot create releases or upload binaries, so the APK
   release step must be done by the user in the GitHub web UI
-  (repo → Releases → Draft a new release → attach FocusGrove.apk),
+  (repo → Releases → Draft a new release → attach Focus Grove.apk),
   unless repo creation itself is blocked by the GitHub App install step.
 
 ## 2. Orion Store — prepared, not submitted
@@ -63,3 +63,7 @@ the public repo + APK release must exist first.
 
 ## Final v39 status
 Publishing pack updated to v39. GitHub upload retried 1 Jan 2027 and blocked 403. No store submission completed; Play/Apple/Orion/F-Droid/Izzy steps above remain, with user accounts/payment where noted.
+
+## v44 update (1 Jan 2027)
+- v44: 12 trees (1 free Oak, 11 Premium), 8 royal themes (1 free, 7 Premium), Google AdMob ads in free version only (Premium ad-free), optional Firebase email/password cloud account with sync/restore. APK `Focus Grove.apk`, 5,666,717 bytes, SHA-256 0653dc7dd8dcb00a6c9d4e46cd854b3e5f221ba6a34e90d44a2bb2118bedf71d.
+- NOTE: AdMob/Firebase are proprietary Google services — F-Droid main repo will likely reject; IzzyOnDroid may accept with anti-feature notes. Orion/GitHub release route unaffected.

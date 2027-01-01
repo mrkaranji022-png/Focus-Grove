@@ -4,7 +4,7 @@ import android.content.Context;
 import android.content.SharedPreferences;
 
 /**
- * Focus Grove Premium (v38).
+ * Focus Grove Premium (v42).
  *
  * Honest scope: there is no Play Billing / Play developer account
  * connected yet, so no real payment can be taken in this build.
@@ -13,14 +13,15 @@ import android.content.SharedPreferences;
  * Billing plus the owner's Play developer account; the Premium
  * page says this plainly and never fakes a payment success.
  *
- * Core stays free: timer, tree, Shield, Strict Mode, stats,
- * Rain/Forest/Waves sounds, the free themes (Parchment, Grove,
- * Sunset, Mint, Sand) and the
+ * Core stays free: timer, the Oak tree, Shield, Strict Mode,
+ * stats, Rain/Forest/Waves sounds, the Parchment theme and the
  * Flip/Minimal clock faces. Premium gates only extras.
  */
 final class Premium {
     static final String KEY = "premiumUnlocked";
     static final String EXPIRY_KEY = "premiumExpiryMs";
+    static final String SOURCE_KEY = "premiumSource";
+    static final String SOURCE_UPI = "upi";
     /** Plan lengths in calendar months, matching PLAN_NAMES. */
     static final int[] PLAN_MONTHS = {1, 6, 12};
     static final String PRICE = "\u20B9100/month";
@@ -36,9 +37,12 @@ final class Premium {
         return (i < 0 || i >= PLAN_NAMES.length) ? 0 : i;
     }
     /** Tree species, drawn originally in code (no image assets).
-     *  Oak + Pine are free; the rest are Premium. */
-    static final String[] TREE_TYPES = {"Oak", "Pine", "Cherry Blossom",
-            "Banyan", "Palm", "Maple"};
+     *  v42 curated set: only Oak is free; 11 famous Premium trees.
+     *  Weak/old species (Pine, Neem, Baobab, Birch) were removed;
+     *  a saved removed species falls back to Oak in normalizeTree. */
+    static final String[] TREE_TYPES = {"Oak", "Cherry Blossom",
+            "Banyan", "Palm", "Maple", "Peepal", "Mango",
+            "Gulmohar", "Jacaranda", "Redwood", "Willow", "Bonsai"};
     /** Cached species for TreeView, index into TREE_TYPES. */
     static volatile int treeStyle = 0;
 
@@ -55,6 +59,9 @@ final class Premium {
      */
     static boolean isUnlocked(SharedPreferences prefs) {
         if (prefs == null || !prefs.getBoolean(KEY, false)) return false;
+        // v40: only a paid (UPI-confirmed) unlock counts. Old test
+        // unlocks have no source and must not open Premium free.
+        if (!SOURCE_UPI.equals(prefs.getString(SOURCE_KEY, ""))) return false;
         long expiry = expiryMs(prefs);
         return expiry == 0L || System.currentTimeMillis() < expiry;
     }
@@ -80,6 +87,7 @@ final class Premium {
                 .putBoolean(KEY, true)
                 .putInt("premiumPlan", plan)
                 .putLong(EXPIRY_KEY, expiry)
+                .putString(SOURCE_KEY, SOURCE_UPI)
                 .commit();
         refreshTreeStyle(prefs);
         return expiry;
@@ -89,7 +97,10 @@ final class Premium {
     static boolean enforceExpiry(SharedPreferences prefs) {
         if (prefs == null || !prefs.getBoolean(KEY, false)) return false;
         long expiry = expiryMs(prefs);
-        if (expiry == 0L || System.currentTimeMillis() < expiry) return false;
+        boolean paid = SOURCE_UPI.equals(prefs.getString(SOURCE_KEY, ""));
+        if (paid && (expiry == 0L || System.currentTimeMillis() < expiry))
+            return false;
+        // Expired, or a legacy/test unlock: lock cleanly.
         setUnlocked(prefs, false);
         return true;
     }
@@ -106,10 +117,11 @@ final class Premium {
         }
         // Locked again: one synchronous commit, falling back to
         // free choices so nothing premium stays silently active.
-        // (Tree goes to Oak, as before; Pine stays selectable free.)
+        // (Tree goes to Oak, the one free tree.)
         SharedPreferences.Editor e = prefs.edit();
         e.putBoolean(KEY, false);
         e.putLong(EXPIRY_KEY, 0L);
+        e.remove(SOURCE_KEY);
         String face = prefs.getString("clockFace", "Flip");
         if (isPremiumFace(face)) e.putString("clockFace", "Flip");
         int accent = prefs.getInt("accentIndex", 0);
@@ -121,13 +133,10 @@ final class Premium {
         treeStyle = 0;
     }
 
-    /** Themes (v34): Parchment, Grove, Sunset, Mint and Sand are
-     *  free; Tide, Rose, Ocean, Lavender, Autumn, Midnight and
-     *  Sakura are Premium. Indices match Ui.ACCENT_NAMES. */
-    static boolean isPremiumAccent(int idx) {
-        return idx == 1 || idx == 3 || idx == 5 || idx == 6
-                || idx == 8 || idx == 9 || idx == 10;
-    }
+    /** Themes (v42 curated): only Parchment (index 0) is free;
+     *  the other seven royal themes are Premium.
+     *  Indices match Ui.ACCENT_NAMES. */
+    static boolean isPremiumAccent(int idx) { return idx != 0; }
 
     /** Sounds: Rain/Forest/Waves free, Cafe/Fireplace/Brown Premium. */
     static boolean isPremiumSound(int idx) { return idx == 2 || idx == 4 || idx == 5; }
@@ -144,7 +153,7 @@ final class Premium {
     }
 
     static boolean isPremiumTreeStyle(String style) {
-        return style != null && !"Oak".equals(style) && !"Pine".equals(style)
+        return style != null && !"Oak".equals(style)
                 && !"Classic".equals(style);
     }
 

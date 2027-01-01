@@ -189,6 +189,7 @@ public class BackupActivity extends PageActivity {
             String key = en.getKey();
             // Never let a file carry the Premium unlock.
             if (Premium.KEY.equals(key) || Premium.EXPIRY_KEY.equals(key)
+                    || Premium.SOURCE_KEY.equals(key)
                     || "premiumPlan".equals(key)) continue;
             Object v = en.getValue();
             JSONObject item = new JSONObject();
@@ -224,12 +225,14 @@ public class BackupActivity extends PageActivity {
         boolean premium = Premium.isUnlocked(prefs);
         int plan = Premium.selectedPlan(prefs);
         long premiumExpiry = Premium.expiryMs(prefs);
+        String premiumSource = prefs.getString(Premium.SOURCE_KEY, "");
         SharedPreferences.Editor e = prefs.edit();
         e.clear();
         Iterator<String> keys = values.keys();
         while (keys.hasNext()) {
             String key = keys.next();
             if (Premium.KEY.equals(key) || Premium.EXPIRY_KEY.equals(key)
+                    || Premium.SOURCE_KEY.equals(key)
                     || "premiumPlan".equals(key)) continue;
             JSONObject item = values.getJSONObject(key);
             String type = item.getString("type");
@@ -249,6 +252,7 @@ public class BackupActivity extends PageActivity {
         e.putBoolean(Premium.KEY, premium);
         e.putInt("premiumPlan", plan);
         e.putLong(Premium.EXPIRY_KEY, premiumExpiry);
+        e.putString(Premium.SOURCE_KEY, premiumSource);
         e.commit();
     }
 

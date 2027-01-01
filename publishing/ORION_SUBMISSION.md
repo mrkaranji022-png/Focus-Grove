@@ -8,7 +8,7 @@ https://github.com/RookieEnough/Orion-Data
 
 **App name:** Focus Grove
 **Package:** com.focusgrove.app
-**Repository:** https://github.com/mrkaranji022-png/focus-grove
+**Repository:** https://github.com/mrkaranji022-png/Focus-Grove
 **Category:** Education / Productivity
 **License:** MIT
 **Short description:** Grow a tree while you study. Pomodoro timer, app blocker, ambient sounds — 100% offline, no ads, no tracking.
@@ -33,3 +33,7 @@ package name for blocking; screen content is never read.
 
 ## v39
 APK FocusGrove-v39.apk (243,458 bytes, SHA-256 7144b5f65a1d0d36e741b875b995f629387083b62fe5273827148f94ccf7e2f5). Local account optional, Premium features present but payment not connected outside Play; no ads, no internet.
+
+## v44 update (1 Jan 2027)
+- v44: 12 trees (1 free Oak, 11 Premium), 8 royal themes (1 free, 7 Premium), Google AdMob ads in free version only (Premium ad-free), optional Firebase email/password cloud account with sync/restore. APK `Focus Grove.apk`, 5,666,717 bytes, SHA-256 0653dc7dd8dcb00a6c9d4e46cd854b3e5f221ba6a34e90d44a2bb2118bedf71d.
+- NOTE: AdMob/Firebase are proprietary Google services — F-Droid main repo will likely reject; IzzyOnDroid may accept with anti-feature notes. Orion/GitHub release route unaffected.

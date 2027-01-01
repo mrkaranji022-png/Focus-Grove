@@ -31,7 +31,11 @@
 Realistic expectation: first need users (Play listing, GitHub, social media/Reels). Income starts only after downloads; no fixed salary from any store.
 
 ## Final v39 attempt (1 Jan 2027)
-- GitHub create_repository retried for mrkaranji022-png/focus-grove: **403 Resource not accessible by integration**. Nothing uploaded. Install/select repositories: https://github.com/apps/meta-muse-ai/installations/new
+- GitHub create_repository retried for mrkaranji022-png/Focus-Grove: **403 Resource not accessible by integration**. Nothing uploaded. Install/select repositories: https://github.com/apps/meta-muse-ai/installations/new
 - Premium plans in app: ₹100/month, ₹499/6 months, ₹899/year, no ads. Charging requires Play developer account ($25) + Play Billing products + release-signed AAB.
 - Apple App Store: Android APK cannot be submitted; needs separate iOS app + $99/year.
 - Orion/F-Droid/IzzyOnDroid: prepared, blocked on public GitHub repo + APK release (and license choice for F-Droid).
+
+## v44 update (1 Jan 2027)
+- v44: 12 trees (1 free Oak, 11 Premium), 8 royal themes (1 free, 7 Premium), Google AdMob ads in free version only (Premium ad-free), optional Firebase email/password cloud account with sync/restore. APK `Focus Grove.apk`, 5,666,717 bytes, SHA-256 0653dc7dd8dcb00a6c9d4e46cd854b3e5f221ba6a34e90d44a2bb2118bedf71d.
+- NOTE: AdMob/Firebase are proprietary Google services — F-Droid main repo will likely reject; IzzyOnDroid may accept with anti-feature notes. Orion/GitHub release route unaffected.

@@ -19,15 +19,10 @@ import android.widget.LinearLayout;
  */
 final class Ui {
 
-    // Indices 0-3 are the original themes (kept first so saved
-    // accentIndex values from older versions still mean the same
-    // theme); 4-11 were added in v34.
-    static final int[] ACCENTS = {0xFF9A7200, 0xFF1473B8, 0xFF2E7D32, 0xFFC2185B,
-            0xFFC63D12, 0xFF0077A8, 0xFF673AB7, 0xFF00796B,
-            0xFF9C4221, 0xFF283593, 0xFFB83A62, 0xFF8A641F};
-    static final String[] ACCENT_NAMES = {"Parchment", "Tide", "Grove", "Rose",
-            "Sunset", "Ocean", "Lavender", "Mint",
-            "Autumn", "Midnight", "Sakura", "Sand"};
+    // v42 curated royal set: Parchment free, seven Premium themes.
+    // Old accentIndex values are migrated in apply() (see OLD_TO_NEW).
+    static final int[] ACCENTS = {0xFF9A7200, 0xFFB8860B, 0xFF0B6E4F, 0xFF00838F, 0xFF283593, 0xFFB83A62, 0xFF6A1B5E, 0xFF0077A8};
+    static final String[] ACCENT_NAMES = {"Parchment", "Royal Gold", "Emerald", "Aurora", "Midnight", "Sakura", "Velvet Plum", "Ocean"};
 
     static boolean dark = false;
     static int accent = ACCENTS[0];
@@ -49,83 +44,73 @@ final class Ui {
         // Parchment: warm gold/cream
         {0xFFFBF0D3, 0xFFF5E6C4, 0xFFEDD9AC, 0xFFFFFBEE, 0xFFF0DFB8, 0xFF2A1E08,
          0xFF7A6535, 0xFF9A7200, 0xFF755400, 0xFFEEDDB2, 0xFFE8C86A, 0xFFD9BE7E, 0xFFB8860B},
-        // Tide: ocean blue
-        {0xFFEAF7FF, 0xFFDCEFF7, 0xFFBFE0F2, 0xFFF4FBFF, 0xFFD2E9F6, 0xFF0B2A3F,
-         0xFF4E7186, 0xFF1473B8, 0xFF0D558A, 0xFFCDE8F7, 0xFF8FCBF0, 0xFF9CC8E4, 0xFF1E88C7},
-        // Grove: forest green
-        {0xFFEFF9E8, 0xFFE0F0DC, 0xFFC6E4BC, 0xFFF7FFF2, 0xFFD8EDCE, 0xFF14301A,
-         0xFF55705A, 0xFF2E7D32, 0xFF1F5C24, 0xFFD2EAC8, 0xFF9BD18A, 0xFFA9CCA0, 0xFF43A047},
-        // Rose: pink
-        {0xFFFFF0F5, 0xFFFBE3EC, 0xFFF6C9D9, 0xFFFFF7FA, 0xFFF8D7E3, 0xFF3D1224,
-         0xFF8A5A6E, 0xFFC2185B, 0xFF8E0E42, 0xFFF7D3E0, 0xFFF2A8C3, 0xFFE8AEC5, 0xFFD81B60},
-        // Sunset: peach/orange glow (free)
-        {0xFFFFF6E8, 0xFFFFE8CF, 0xFFFFD2A6, 0xFFFFFAF3, 0xFFFFE0BE, 0xFF3B1E0A,
-         0xFF8A5A38, 0xFFC63D12, 0xFFA62B08, 0xFFFFE0BE, 0xFFFFB37A, 0xFFE9AC7D, 0xFFE65100},
-        // Ocean: deep teal water (Premium)
-        {0xFFE6FBFF, 0xFFD6F0F5, 0xFFB7E2EC, 0xFFF2FCFE, 0xFFCEEAF0, 0xFF062F3A,
-         0xFF41707C, 0xFF0077A8, 0xFF005A7D, 0xFFCDEAF2, 0xFF8FD0E8, 0xFF93C6D6, 0xFF0091B5},
-        // Lavender: soft violet (Premium)
-        {0xFFF5F0FF, 0xFFE9E0FA, 0xFFD5C6F2, 0xFFFBF8FF, 0xFFE2D6F7, 0xFF2B1B4D,
-         0xFF6B5A8F, 0xFF673AB7, 0xFF4A278A, 0xFFE0D2F7, 0xFFBFA3EC, 0xFFBBA3E0, 0xFF7E57C2},
-        // Mint: fresh green-teal (free)
-        {0xFFEEFFF7, 0xFFDCF7E9, 0xFFBDEED6, 0xFFF5FFFB, 0xFFD2F1E0, 0xFF0B3325,
-         0xFF4E7A68, 0xFF00796B, 0xFF00695C, 0xFFCDF0DF, 0xFF93DFC0, 0xFF9ED8BE, 0xFF00A184},
-        // Autumn: burnt orange / fallen leaves (Premium)
-        {0xFFFFF4E5, 0xFFFBE3C8, 0xFFF3C99B, 0xFFFFFAF1, 0xFFF6D8B0, 0xFF3A220D,
-         0xFF86603F, 0xFF9C4221, 0xFF75300F, 0xFFF6D8B0, 0xFFEDB27A, 0xFFDCA878, 0xFFB3541E},
+        // Royal Gold: rich gold on ivory (Premium v41)
+        {0xFFFFF8E1, 0xFFF7EBC8, 0xFFEDD69A, 0xFFFFFDF4, 0xFFF3E2B3, 0xFF33270A,
+         0xFF7A6528, 0xFFB8860B, 0xFF8A6208, 0xFFF0DFA8, 0xFFE3BC55, 0xFFD9BE7E, 0xFFC99700},
+        // Emerald: jewel green luxe (Premium v41)
+        {0xFFE9F7EF, 0xFFD3EEDD, 0xFFA9DDBE, 0xFFF4FBF6, 0xFFCDEED9, 0xFF07301F,
+         0xFF3E6B55, 0xFF0B6E4F, 0xFF074A35, 0xFFC9EBD6, 0xFF7CC79B, 0xFF93C9A8, 0xFF12A150},
+        // Aurora: teal-violet northern lights (Premium v41)
+        {0xFFE6FBF5, 0xFFD2F2E8, 0xFFB3E6D8, 0xFFF2FCF8, 0xFFC4EBDD, 0xFF07332E,
+         0xFF3F6F68, 0xFF00838F, 0xFF005F6B, 0xFFC2EBE4, 0xFF7ED3C0, 0xFF8FD0C2, 0xFF00A896},
         // Midnight: indigo night sky, light Day variant (Premium)
         {0xFFEEF0FF, 0xFFDDE2FA, 0xFFBFC8F2, 0xFFF7F8FF, 0xFFD5DBF7, 0xFF171C45,
          0xFF555D8F, 0xFF283593, 0xFF1A237E, 0xFFD3D9F7, 0xFFA3AEEB, 0xFFA8B2E0, 0xFF3949AB},
         // Sakura: cherry-blossom pink (Premium)
         {0xFFFFF5F8, 0xFFFFE3EC, 0xFFFFC9DA, 0xFFFFF9FB, 0xFFFFD6E2, 0xFF421626,
          0xFF8F5A6D, 0xFFB83A62, 0xFF8E2749, 0xFFFFD3E0, 0xFFF7A8C0, 0xFFEBA9BE, 0xFFD14D72},
-        // Sand: warm desert beige (free)
-        {0xFFFDF8EC, 0xFFF6ECD4, 0xFFEAD9B2, 0xFFFFFDF5, 0xFFF0E2C0, 0xFF352A12,
-         0xFF7D6C48, 0xFF8A641F, 0xFF6B4B12, 0xFFEFE0BC, 0xFFDEC07E, 0xFFD5BE8A, 0xFFA67C2E},
+        // Velvet Plum: deep plum elegance (Premium v41)
+        {0xFFF9EFF7, 0xFFF2DDF0, 0xFFE4BEE0, 0xFFFDF7FC, 0xFFEDD0E9, 0xFF33102E,
+         0xFF7A4E72, 0xFF6A1B5E, 0xFF4A1142, 0xFFEBCFE6, 0xFFD69ACB, 0xFFD9A8D0, 0xFF9C2B8A},
+        // Ocean: deep teal water (Premium)
+        {0xFFE6FBFF, 0xFFD6F0F5, 0xFFB7E2EC, 0xFFF2FCFE, 0xFFCEEAF0, 0xFF062F3A,
+         0xFF41707C, 0xFF0077A8, 0xFF005A7D, 0xFFCDEAF2, 0xFF8FD0E8, 0xFF93C6D6, 0xFF0091B5},
     };
     private static final int[][] DARK_PALETTES = {
         // Parchment dark: deep amber/brown
         {0xFF2A2112, 0xFF1E180E, 0xFF171208, 0xFF2E2515, 0xFF3B2F1A, 0xFFF7ECD2,
          0xFFC2AB7D, 0xFFC99700, 0xFF9A7200, 0xFF3B2F1A, 0xFF6B5416, 0xFF55431F, 0xFFD9A821},
-        // Tide dark: deep navy
-        {0xFF10293D, 0xFF0A1B29, 0xFF07131E, 0xFF132E42, 0xFF1B3D56, 0xFFE3F2FB,
-         0xFF9ABDD3, 0xFF4FB3F5, 0xFF1D6FB8, 0xFF1B3D56, 0xFF1D6FB8, 0xFF2A5878, 0xFF4FC3F7},
-        // Grove dark: deep forest
-        {0xFF17301D, 0xFF0E2113, 0xFF09160D, 0xFF18301E, 0xFF214028, 0xFFE6F5E2,
-         0xFFA3C4A6, 0xFF6FCF73, 0xFF2E7D32, 0xFF214028, 0xFF2E7D32, 0xFF356544, 0xFF81C784},
-        // Rose dark: deep plum
-        {0xFF381827, 0xFF27111C, 0xFF1B0B13, 0xFF371A29, 0xFF472335, 0xFFFCE8F1,
-         0xFFD3A3B8, 0xFFEC407A, 0xFFAD1457, 0xFF472335, 0xFFAD1457, 0xFF6B3550, 0xFFF48FB1},
-        // Sunset dark: ember dusk
-        {0xFF3A2110, 0xFF2A170B, 0xFF1D0F06, 0xFF3D2412, 0xFF4E2F18, 0xFFFFEEDD,
-         0xFFD9B08C, 0xFFFF9E57, 0xFFD84315, 0xFF4E2F18, 0xFF8A3A12, 0xFF6B4423, 0xFFFFA726},
-        // Ocean dark: deep sea
-        {0xFF0A3038, 0xFF062229, 0xFF04161B, 0xFF0C333D, 0xFF12434F, 0xFFE0F7FA,
-         0xFF9CCBD4, 0xFF4DD0E1, 0xFF00838F, 0xFF12434F, 0xFF006978, 0xFF245E6B, 0xFF26C6DA},
-        // Lavender dark: violet night
-        {0xFF2A2145, 0xFF1E1834, 0xFF140F26, 0xFF2C2448, 0xFF3A3060, 0xFFF0EAFF,
-         0xFFBEB0DE, 0xFFB39DDB, 0xFF673AB7, 0xFF3A3060, 0xFF54388F, 0xFF53457E, 0xFFCE93D8},
-        // Mint dark: deep mint forest
-        {0xFF0E3328, 0xFF09251C, 0xFF061A13, 0xFF10382B, 0xFF184A38, 0xFFE2FFF2,
-         0xFFA3D4BF, 0xFF4FE3B1, 0xFF009E7E, 0xFF184A38, 0xFF0B6B52, 0xFF2A6B52, 0xFF69F0AE},
-        // Autumn dark: fireside brown
-        {0xFF36200F, 0xFF281708, 0xFF1B0F04, 0xFF3A2511, 0xFF4C3319, 0xFFFFEEDB,
-         0xFFD8B48E, 0xFFFFA14F, 0xFFA64B12, 0xFF4C3319, 0xFF7A3E12, 0xFF6E4E26, 0xFFFFB74D},
+        // Royal Gold dark: black-gold luxury
+        {0xFF2E2410, 0xFF201809, 0xFF150F05, 0xFF332812, 0xFF45361A, 0xFFFFF3D6,
+         0xFFD9C08A, 0xFFFFC94D, 0xFFB8860B, 0xFF45361A, 0xFF7A5C14, 0xFF6B551F, 0xFFFFD97A},
+        // Emerald dark: deep jewel forest
+        {0xFF0B2E20, 0xFF071F15, 0xFF04140D, 0xFF0D3524, 0xFF14452F, 0xFFE4F7EC,
+         0xFF9CC9AE, 0xFF3ED598, 0xFF0B6E4F, 0xFF14452F, 0xFF116B47, 0xFF256B4A, 0xFF5FE3A1},
+        // Aurora dark: night sky teal-violet
+        {0xFF0A2E33, 0xFF062026, 0xFF031418, 0xFF0C353B, 0xFF12464D, 0xFFE2FBF4,
+         0xFF9CD3C9, 0xFF4DE3C2, 0xFF00838F, 0xFF12464D, 0xFF0E6B5E, 0xFF256B63, 0xFF7DF0D4},
         // Midnight dark: true midnight indigo
         {0xFF141B3D, 0xFF0C1129, 0xFF070B1C, 0xFF161E42, 0xFF202A58, 0xFFE8EAFF,
          0xFFAAB3E0, 0xFF8C9EFF, 0xFF3949AB, 0xFF202A58, 0xFF2E3A8F, 0xFF38457E, 0xFF9FA8DA},
         // Sakura dark: plum blossom night
         {0xFF3A1B28, 0xFF2A121D, 0xFF1D0B13, 0xFF3D1E2C, 0xFF50283A, 0xFFFFEAF1,
          0xFFDEA9BB, 0xFFF78FB3, 0xFFC94F7C, 0xFF50283A, 0xFF8E3556, 0xFF6E3D50, 0xFFF48FB1},
-        // Sand dark: warm desert night
-        {0xFF332A16, 0xFF26200F, 0xFF1A1508, 0xFF362E18, 0xFF473C20, 0xFFFAF2D8,
-         0xFFCFC096, 0xFFE3C878, 0xFF99702F, 0xFF473C20, 0xFF6E581E, 0xFF60522C, 0xFFDCC26A},
+        // Velvet Plum dark: royal plum night
+        {0xFF33142E, 0xFF240D20, 0xFF170816, 0xFF381831, 0xFF4A2242, 0xFFFBEFF8,
+         0xFFD9A8CC, 0xFFF08BD8, 0xFF6A1B5E, 0xFF4A2242, 0xFF6E2B60, 0xFF63355A, 0xFFF5A8E2},
+        // Ocean dark: deep sea
+        {0xFF0A3038, 0xFF062229, 0xFF04161B, 0xFF0C333D, 0xFF12434F, 0xFFE0F7FA,
+         0xFF9CCBD4, 0xFF4DD0E1, 0xFF00838F, 0xFF12434F, 0xFF006978, 0xFF245E6B, 0xFF26C6DA},
     };
+
+    // v41 accentIndex -> v42 index (removed themes map to the
+    // nearest kept royal theme; free removed ones to Parchment).
+    private static final int[] OLD_TO_NEW = {0, 7, 2, 5, 1, 7, 6, 2,
+            1, 4, 5, 0, 2, 1, 3, 5, 7, 6};
 
     static void apply(SharedPreferences prefs) {
         dark = prefs.getBoolean("darkTheme", false);
+        if (!prefs.getBoolean("themeV42", false)) {
+            int old = prefs.getInt("accentIndex", 0);
+            int mapped = (old >= 0 && old < OLD_TO_NEW.length)
+                    ? OLD_TO_NEW[old] : 0;
+            prefs.edit().putInt("accentIndex", mapped)
+                    .putBoolean("themeV42", true).commit();
+        }
         int ai = prefs.getInt("accentIndex", 0);
         if (ai < 0 || ai >= ACCENTS.length) ai = 0;
+        // A saved Premium theme must never apply while locked.
+        if (Premium.isPremiumAccent(ai) && !Premium.isUnlocked(prefs)) ai = 0;
         accent = ACCENTS[ai];
         int[] pal = (dark ? DARK_PALETTES : DAY_PALETTES)[ai];
         BG_TOP = pal[0]; BG = pal[1]; BG_BOTTOM = pal[2];

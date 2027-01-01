@@ -13,7 +13,7 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 
 /**
- * Premium page (v38), opened from You / Performance.
+ * Premium page (v41), opened from You / Performance.
  *
  * Layout: a row of three plan cards, one big gold Unlock / Renew
  * button, then a Basic vs Pro features comparison table with
@@ -23,9 +23,8 @@ import android.widget.TextView;
  * Plans: Rs 100 for 1 month, Rs 499 for 6 months, Rs 899 for
  * 1 year. Real payment needs Google Play Billing and the owner's
  * Play developer account, which are not set up yet, so the gold
- * button does NOT take money and does not fake a payment. A
- * clearly labelled test toggle lets the owner try the Premium
- * experience locally. Premium has no ads; the free version also
+ * button opens a UPI app / QR for the chosen plan. Premium
+ * has no ads; the free version also
  * currently shows no ads, and the table says so honestly.
  */
 public class PremiumActivity extends PageActivity {
@@ -339,8 +338,8 @@ public class PremiumActivity extends PageActivity {
         String[][] features = {
             {"Focus timer & growing tree", "\u2713", "\u2713"},
             {"Shield & Strict Mode", "\u2713", "\u2713"},
-            {"Tree types", "2", "6"},
-            {"Themes (Day + Dark)", "5", "12"},
+            {"Tree types", "1", "12"},
+            {"Themes (Day + Dark)", "1", "8"},
             {"Ambient sounds", "3", "6"},
             {"Clock faces", "2", "6"},
             {"Insights & deep stats", "\u00D7", "\u2713"},
@@ -349,18 +348,20 @@ public class PremiumActivity extends PageActivity {
             {"Saved ambient mixes", "\u00D7", "\u2713"},
             {"Streak freeze (2 / month)", "\u00D7", "\u2713"},
             {"Premium profile badge", "\u00D7", "\u2713"},
-            {"No ads", "\u2713", "\u2713"},
+            {"No ads", "\u00D7", "\u2713"},
         };
         for (int i = 0; i < features.length; i++)
             table.addView(featureRow(features[i][0], features[i][1],
                     features[i][2], i % 2 == 1));
 
         TextView tableNote = label(
-                "Free trees: Oak, Pine. Pro adds Cherry Blossom, Banyan, "
-                + "Palm and Maple. Free themes: Parchment, Grove, Sunset, "
-                + "Mint, Sand. Free sounds: Rain, Forest, Waves. "
+                "Free tree: Oak. Pro adds 11 famous trees: Cherry "
+                + "Blossom, Banyan, Palm, Maple, Peepal, Mango, "
+                + "Gulmohar, Jacaranda, Redwood, Willow and Bonsai. "
+                + "Free theme: Parchment; Pro adds 7 royal themes. "
+                + "Free sounds: Rain, Forest, Waves. "
                 + "Free clocks: Flip, Minimal. The free version also "
-                + "shows no ads today.",
+                + "The free version shows Google ads; Premium removes them.",
                 13.5f, Ui.MUTED, false);
         tableNote.setPadding(dp(2), dp(12), dp(2), dp(2));
         table.addView(tableNote);
@@ -373,8 +374,8 @@ public class PremiumActivity extends PageActivity {
             "Premium unlocks every extra theme, tree, sound and clock "
                     + "face, plus Insights, My Garden, Backup & export, "
                     + "saved ambient mixes and streak freeze.",
-            "Everything stays on this phone. Premium adds no internet, "
-                    + "no tracking and no advertising.",
+            "Your focus data stays on this phone. Premium shows no ads "
+                    + "and the ads SDK is not started for Premium users.",
             "Pay by UPI QR for the plan you choose. Premium unlocks "
                     + "instantly after you confirm payment in the app.",
         };
@@ -390,7 +391,7 @@ public class PremiumActivity extends PageActivity {
             page.addView(trees);
             trees.addView(label("Tree type", 18, Ui.TEXT, true));
             trees.addView(label("Each tree is drawn and animated in the app. "
-                    + "Oak and Pine are free.", 13.5f, Ui.MUTED, false));
+                    + "Oak is free; the rest are Premium.", 13.5f, Ui.MUTED, false));
             String cur = Premium.normalizeTree(
                     prefs.getString("treeStyle", "Oak"));
             if (Premium.isPremiumTreeStyle(cur) && !unlocked) cur = "Oak";
@@ -426,38 +427,6 @@ public class PremiumActivity extends PageActivity {
             }
         }
 
-        // ---- Test unlock (owner only, clearly labelled) ----
-        LinearLayout testCard = Ui.card(this);
-        page.addView(testCard);
-        Button test = button(unlocked
-                ? "Turn OFF Premium (test)"
-                : "Unlock for testing on this phone (test)");
-        test.setTextSize(14.5f);
-        LinearLayout.LayoutParams tLp = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, dp(56));
-        test.setLayoutParams(tLp);
-        test.setOnClickListener(v -> {
-            boolean now = !Premium.isUnlocked(prefs);
-            Premium.setUnlocked(prefs, now);
-            Premium.refreshTreeStyle(prefs);
-            if (!now) {
-                AmbientPlayer player = SessionService.ambient();
-                for (int i = 0; i < 6; i++)
-                    if (Premium.isPremiumSound(i) && player.isOn(i))
-                        player.toggle(i);
-                SessionService.sync(this);
-            }
-            toast(now ? "Premium test unlock ON (no payment taken)"
-                    : "Premium test unlock OFF");
-            build();
-        });
-        testCard.addView(test);
-        TextView testNote = label(
-                "Test unlock is only for trying Premium on this phone. "
-                + "It is not a purchase and charges nothing.",
-                13.5f, Ui.MUTED, false);
-        testNote.setPadding(dp(2), dp(10), dp(2), dp(2));
-        testCard.addView(testNote);
     }
 
     private int qrRes(int plan) {
@@ -477,7 +446,7 @@ public class PremiumActivity extends PageActivity {
 
     private void payViaUpi(int plan) {
         String amount = plan == 1 ? "499" : plan == 2 ? "899" : "100";
-        Uri uri = Uri.parse("upi://pay?pa=" + new String(android.util.Base64.decode("cmF0YW5kZWVwdmlzaHdha2FybWFAZmFt", android.util.Base64.DEFAULT))
+        Uri uri = Uri.parse("upi://pay?pa=" + new String(android.util.Base64.decode("UkVEQUNURUQ=", android.util.Base64.DEFAULT)) + ""
                 + "&pn=" + Uri.encode("Focus Grove Premium")
                 + "&am=" + amount + "&cu=INR"
                 + "&tn=" + Uri.encode("Focus Grove Premium"));

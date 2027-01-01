@@ -183,6 +183,7 @@ public class MainActivity extends Activity {
         }
         Premium.enforceExpiry(prefs);
         premiumSeenAtBuild = Premium.isUnlocked(prefs);
+        Ads.init(this, prefs); // free users only; Premium = no SDK
         buildUi();
         restoreSession();
         // Process may have been killed (recents swipe): revive the
@@ -194,6 +195,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        if (bannerAd != null) try { bannerAd.resume(); } catch (Throwable ignored) { }
         SessionService.activityForeground = true;
         if (prefs != null && uiBuilt) {
             boolean expired = Premium.enforceExpiry(prefs);
@@ -258,6 +260,7 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        if (bannerAd != null) try { bannerAd.destroy(); } catch (Throwable ignored) { }
         // Ambient + timer live in SessionService: rotating or leaving
         // the app must not cut them.
         super.onDestroy();
@@ -265,6 +268,7 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onPause() {
+        if (bannerAd != null) try { bannerAd.pause(); } catch (Throwable ignored) { }
         super.onPause();
         SessionService.activityForeground = false;
         handler.removeCallbacks(ticker);
@@ -454,6 +458,7 @@ public class MainActivity extends Activity {
     private EditText goalInput, thoughtInput;
     private TextView profileNameText, profileLevelText, profileStatsText, avatarText;
     private TextView accountEmailText;
+    private TextView accountStatusText;
     private TextView premiumBadgeText;
     private Button accountButton;
     private static final int REQ_CHOOSE_GOOGLE = 3201;
@@ -503,6 +508,10 @@ public class MainActivity extends Activity {
 
     private View navIndicator;
     private LinearLayout navBar;
+    // v43 AdMob banner (free users only, Home/You tabs only).
+    private FrameLayout bannerWrap;
+    private com.google.android.gms.ads.AdView bannerAd;
+    private boolean bannerLoaded = false;
     private boolean navIndicatorPlaced = false;
 
     private void moveNavIndicator(int index, boolean animate) {
@@ -595,6 +604,13 @@ public class MainActivity extends Activity {
                         .setInterpolator(EASE_OUT).start();
             }
         }
+        if (bannerWrap != null) {
+            boolean bannerTab = index == 2 || index == 4;
+            bannerWrap.setTag(bannerTab);
+            if (!bannerTab) bannerWrap.setVisibility(View.GONE);
+            else if (bannerAd != null && bannerLoaded)
+                bannerWrap.setVisibility(View.VISIBLE);
+        }
         if (index == 0) { refreshTodayRow(); if (splashView == null) handler.postDelayed(this::playFocusGloss, 160); }
         if (index == 2) { refreshGreeting(); refreshHome(); }
         if (index == 1) { refreshBlockSection(); loadShieldApps(); }
@@ -618,6 +634,20 @@ public class MainActivity extends Activity {
                         LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
 
         for (int i = 0; i < 5; i++) tabPages[i] = tabPage(pagesWrap);
+        // v43: small banner above the nav, Home/You only, free only.
+        // GONE until an ad loads; collapses on no-fill/offline.
+        bannerWrap = new FrameLayout(this);
+        bannerWrap.setVisibility(View.GONE);
+        bannerWrap.setLayoutParams(new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT));
+        pagesWrap.addView(bannerWrap);
+        if (Ads.adsAllowed(prefs))
+            bannerAd = Ads.attachBanner(this, bannerWrap, prefs, () -> {
+                bannerLoaded = true;
+                if (currentTab == 2 || currentTab == 4)
+                    bannerWrap.setVisibility(View.VISIBLE);
+            });
         buildFocusTab(tabPages[0]);
         buildShieldTab(tabPages[1]);
         buildHomeTab(tabPages[2]);
@@ -882,8 +912,7 @@ public class MainActivity extends Activity {
         });
         cur.addView(usageBtn);
         TextView usageHint = leftLabel(
-                "Usage is read only on this phone, never stored or sent anywhere. "
-                + "This app has no internet at all.", 13, Ui.MUTED, false);
+                "Usage is read only on this phone, never stored or sent anywhere.", 13, Ui.MUTED, false);
         usageHint.setPadding(0, dp(6), 0, 0);
         cur.addView(usageHint);
 
@@ -1098,7 +1127,7 @@ public class MainActivity extends Activity {
         TextView hint = leftLabel(
                 "In Settings: Accessibility > Installed apps > Focus Grove > turn On. "
                 + "Focus Grove only checks which app is open \u2014 it cannot read your "
-                + "screen or anything you type. Works fully offline.", 13, Ui.MUTED, false);
+                + "screen or anything you type. Blocking works offline.", 13, Ui.MUTED, false);
         hint.setPadding(0, dp(6), 0, 0);
         shieldHintText = hint;
         status.addView(hint);
@@ -2043,12 +2072,12 @@ public class MainActivity extends Activity {
         accLp.setMargins(0, dp(14), 0, 0);
         accountButton.setLayoutParams(accLp);
         accountButton.setOnClickListener(v -> {
-            if (hasAccount()) confirmSignOut(); else showAccountSheet();
+            if (Cloud.signedIn(prefs)) showCloudSheet();
+            else showAccountSheet();
         });
         profile.addView(accountButton);
-        profile.addView(leftLabel(
-                "Local profile only \u00B7 stored on this phone \u00B7 no internet, no sync",
-                12.5f, Ui.MUTED, false));
+        accountStatusText = leftLabel("", 12.5f, Ui.MUTED, false);
+        profile.addView(accountStatusText);
 
         LinearLayout appearance = Ui.card(this);
         page.addView(appearance);
@@ -2074,7 +2103,7 @@ public class MainActivity extends Activity {
         appearance.addView(themeRow);
         appearance.addView(leftLabel("Theme", 16, Ui.TEXT, true));
         appearance.addView(leftLabel(
-                "12 themes \u00B7 the whole app recolours, Day and Dark.",
+                "8 royal themes \u00B7 Parchment free, rest Premium.",
                 13, Ui.MUTED, false));
         int currentAccent = prefs.getInt("accentIndex", 0);
         LinearLayout accentRow = null;
@@ -2162,8 +2191,9 @@ public class MainActivity extends Activity {
         page.addView(about);
         about.addView(leftLabel("About Focus Grove", 18, Ui.TEXT, true));
         about.addView(leftLabel(
-                "v39.0 \u00B7 Works fully offline. No internet, no ads, no tracking. "
-                + "Your data stays on this phone.", 14, Ui.MUTED, false));
+                "v44.0 \u00B7 Focus data stays on this phone, and syncs to your " 
+                + "cloud account only if you sign in. "
+                + "Free version shows Google ads; Premium has no ads.", 14, Ui.MUTED, false));
     }
 
     private LinearLayout prefRow(String title, String value, Runnable action) {
@@ -2192,13 +2222,12 @@ public class MainActivity extends Activity {
     }
 
 
-    // ---- Local account profile (Google email / mobile / name) ----
-    // Honest scope: this is NOT Google OAuth and there is no server.
-    // The Google option uses Android's account chooser so the user picks
-    // a Google account already on the phone; only the chosen email string
-    // is saved, only on this phone. No password, no token, no internet,
-    // no sync. Real Google Sign-In would need a Firebase/OAuth client,
-    // the INTERNET permission and a backend, none of which this app has.
+    // ---- Cloud account (v44, Firebase REST in Cloud.java) ----
+    // Email + password is the real cloud account with sync.
+    // "Continue with Google" still uses Android's account chooser
+    // to fill the email from a Google account on the phone; it is
+    // not OAuth by itself. Mobile is a profile field (phone OTP
+    // needs SMS quota/billing, see Cloud.java).
     private boolean hasAccount() {
         String email = prefs.getString("accountEmail", "");
         String mobile = prefs.getString("accountMobile", "");
@@ -2219,7 +2248,23 @@ public class MainActivity extends Activity {
             accountEmailText.setVisibility(line.isEmpty() ? View.GONE : View.VISIBLE);
         }
         if (accountButton != null)
-            accountButton.setText(hasAccount() ? "Sign out" : "Create account");
+            accountButton.setText(Cloud.signedIn(prefs)
+                    ? "Cloud account \u00B7 synced" : "Create account");
+        if (accountStatusText != null) {
+            if (Cloud.signedIn(prefs)) {
+                long last = prefs.getLong(Cloud.K_LASTSYNC, 0);
+                accountStatusText.setText("Cloud account \u00B7 "
+                        + Cloud.email(prefs)
+                        + (last > 0 ? " \u00B7 last sync "
+                            + new java.text.SimpleDateFormat("dd MMM, hh:mm a",
+                                Locale.US).format(new java.util.Date(last))
+                            : " \u00B7 not synced yet"));
+            } else {
+                accountStatusText.setText(
+                        "Create a cloud account so your trees, sessions "
+                        + "and settings are saved if you change phones.");
+            }
+        }
     }
 
     private void maybePromptAccount() {
@@ -2248,9 +2293,10 @@ public class MainActivity extends Activity {
         LinearLayout content = new LinearLayout(this);
         content.setOrientation(LinearLayout.VERTICAL);
         content.addView(leftLabel(
-                "Create your account with your Google email, mobile number "
-                + "and name. This is a local profile: it is saved only on "
-                + "this phone. No password, no internet and no sync.",
+                "Create a cloud account with your email and a password. "
+                + "Your sessions, trees, subjects and settings back up "
+                + "to your account, so a new phone can restore them. "
+                + "Premium stays on this phone.",
                 14.5f, Ui.MUTED, false));
 
         Button google = button("Continue with Google");
@@ -2276,8 +2322,15 @@ public class MainActivity extends Activity {
                 InputType.TYPE_CLASS_PHONE);
         mobileInput.setText(prefs.getString("accountMobile", ""));
         content.addView(mobileInput);
+        final EditText passwordInput = accountInput("Password (6+ characters)",
+                InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        content.addView(passwordInput);
+        content.addView(leftLabel(
+                "Mobile is saved in your profile. Phone OTP needs SMS "
+                + "billing/quota on the cloud project, so it is not on yet.",
+                12.5f, Ui.MUTED, false));
 
-        Button create = button("Create account");
+        Button create = button("Create cloud account");
         Ui.stylePrimary(create, this);
         LinearLayout.LayoutParams cLp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, dp(58));
@@ -2294,12 +2347,63 @@ public class MainActivity extends Activity {
             if (!mobile.isEmpty() && (digits.length() < 7 || digits.length() > 15)) {
                 toast("Enter a valid mobile number"); return;
             }
-            if (email.isEmpty() && mobile.isEmpty()) {
-                toast("Add your Google email or mobile number"); return;
+            if (email.isEmpty()) {
+                toast("Add your email for the cloud account"); return;
             }
-            saveAccount(name, email, mobile, "local");
+            String password = passwordInput.getText().toString();
+            if (password.length() < 6) {
+                toast("Password must be at least 6 characters"); return;
+            }
+            create.setEnabled(false);
+            create.setText("Creating account...");
+            Cloud.signUp(this, email, password, (ok, msg) -> {
+                create.setEnabled(true);
+                create.setText("Create cloud account");
+                if (!ok) { toast(msg); return; }
+                saveAccount(name, email, mobile, "cloud");
+                afterCloudSignIn();
+            });
         });
         content.addView(create);
+
+        Button signInBtn = button("I already have an account \u00B7 Sign in");
+        LinearLayout.LayoutParams siLp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(54));
+        siLp.setMargins(0, dp(10), 0, 0);
+        signInBtn.setLayoutParams(siLp);
+        signInBtn.setOnClickListener(v -> {
+            String email = emailInput.getText().toString().trim();
+            String password = passwordInput.getText().toString();
+            if (!Patterns.EMAIL_ADDRESS.matcher(email).matches()) {
+                toast("Enter a valid email"); return;
+            }
+            if (password.isEmpty()) { toast("Enter your password"); return; }
+            signInBtn.setEnabled(false);
+            signInBtn.setText("Signing in...");
+            Cloud.signIn(this, email, password, (ok, msg) -> {
+                signInBtn.setEnabled(true);
+                signInBtn.setText("I already have an account \u00B7 Sign in");
+                if (!ok) { toast(msg); return; }
+                saveAccount(nameInput.getText().toString().trim(), email,
+                        mobileInput.getText().toString().trim(), "cloud");
+                afterCloudSignIn();
+            });
+        });
+        content.addView(signInBtn);
+
+        Button resetBtn = button("Forgot password \u00B7 email me a reset link");
+        LinearLayout.LayoutParams rsLp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(54));
+        rsLp.setMargins(0, dp(10), 0, 0);
+        resetBtn.setLayoutParams(rsLp);
+        resetBtn.setOnClickListener(v -> {
+            String email = emailInput.getText().toString().trim();
+            if (!Patterns.EMAIL_ADDRESS.matcher(email).matches()) {
+                toast("Enter your email first"); return;
+            }
+            Cloud.sendPasswordReset(email, (ok, msg) -> toast(msg));
+        });
+        content.addView(resetBtn);
 
         Button skip = button("Skip for now");
         LinearLayout.LayoutParams sLp = new LinearLayout.LayoutParams(
@@ -2311,7 +2415,7 @@ public class MainActivity extends Activity {
             if (accountSheet != null) accountSheet.dismiss();
         });
         content.addView(skip);
-        accountSheet = bottomSheet("Create account", content);
+        accountSheet = bottomSheet("Cloud account", content);
     }
 
     private void chooseGoogleAccount() {
@@ -2360,16 +2464,106 @@ public class MainActivity extends Activity {
         if (accountSheet != null) { accountSheet.dismiss(); accountSheet = null; }
         refreshGreeting();
         refreshYou();
-        toast("Account created on this phone");
+        toast(Cloud.signedIn(prefs) ? "Cloud account ready"
+                : "Profile saved on this phone");
+        Cloud.queueBackup(this);
+    }
+
+    /** After cloud sign-up/sign-in: restore on a fresh phone,
+     *  ask before overwriting existing local data, else back up. */
+    private void afterCloudSignIn() {
+        Cloud.checkAndRestore(this, (ok, msg) -> {
+            if (!ok) { toast(msg); refreshYou(); return; }
+            if ("restored".equals(msg)) {
+                toast("Cloud data restored");
+                recreateKeepingTab();
+            } else if (msg != null && msg.startsWith("exists:")) {
+                new AlertDialog.Builder(this)
+                        .setTitle("Cloud backup found")
+                        .setMessage("Restore your cloud data onto this phone, "
+                                + "or keep this phone's data and back it up?")
+                        .setNegativeButton("Keep this phone", (d, w) ->
+                                Cloud.backup(this, (ok2, m2) -> {
+                                    toast(m2); refreshYou();
+                                }))
+                        .setPositiveButton("Restore cloud", (d, w) ->
+                                Cloud.restoreForce(this, (ok2, m2) -> {
+                                    toast(m2);
+                                    if (ok2) recreateKeepingTab();
+                                    else refreshYou();
+                                }))
+                        .show();
+            } else {
+                Cloud.backup(this, (ok2, m2) -> { toast(m2); refreshYou(); });
+            }
+            refreshYou();
+        });
+    }
+
+    private void showCloudSheet() {
+        LinearLayout content = new LinearLayout(this);
+        content.setOrientation(LinearLayout.VERTICAL);
+        long last = prefs.getLong(Cloud.K_LASTSYNC, 0);
+        content.addView(leftLabel(
+                "Signed in as " + Cloud.email(prefs)
+                + (last > 0 ? "\nLast sync: "
+                    + new java.text.SimpleDateFormat("dd MMM yyyy, hh:mm a",
+                        Locale.US).format(new java.util.Date(last))
+                    : "\nNot synced yet")
+                + "\nSessions, trees, subjects, garden and settings sync. "
+                + "Premium stays on this phone.",
+                14.5f, Ui.MUTED, false));
+        Button backupBtn = button("Back up now");
+        Ui.stylePrimary(backupBtn, this);
+        LinearLayout.LayoutParams bLp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(56));
+        bLp.setMargins(0, dp(16), 0, 0);
+        backupBtn.setLayoutParams(bLp);
+        backupBtn.setOnClickListener(v -> {
+            backupBtn.setEnabled(false);
+            Cloud.backup(this, (ok, msg) -> {
+                backupBtn.setEnabled(true); toast(msg); refreshYou();
+            });
+        });
+        content.addView(backupBtn);
+        Button restoreBtn = button("Restore from cloud");
+        LinearLayout.LayoutParams rLp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(54));
+        rLp.setMargins(0, dp(10), 0, 0);
+        restoreBtn.setLayoutParams(rLp);
+        restoreBtn.setOnClickListener(v -> new AlertDialog.Builder(this)
+                .setTitle("Restore cloud data?")
+                .setMessage("This replaces app data on this phone with your "
+                        + "cloud backup. Premium is not changed.")
+                .setNegativeButton("Cancel", null)
+                .setPositiveButton("Restore", (d, w) ->
+                        Cloud.restoreForce(this, (ok, msg) -> {
+                            toast(msg);
+                            if (ok) recreateKeepingTab();
+                        }))
+                .show());
+        content.addView(restoreBtn);
+        Button outBtn = button("Sign out");
+        LinearLayout.LayoutParams oLp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(54));
+        oLp.setMargins(0, dp(10), 0, 0);
+        outBtn.setLayoutParams(oLp);
+        outBtn.setOnClickListener(v -> {
+            if (accountSheet != null) accountSheet.dismiss();
+            confirmSignOut();
+        });
+        content.addView(outBtn);
+        accountSheet = bottomSheet("Cloud account", content);
     }
 
     private void confirmSignOut() {
         new AlertDialog.Builder(this)
                 .setTitle("Sign out?")
-                .setMessage("Your local account will be removed from this phone. "
-                        + "Your focus data, trees and goals will stay.")
+                .setMessage("You will be signed out on this phone. "
+                        + "Your cloud backup and focus data will stay.")
                 .setNegativeButton("Cancel", null)
                 .setPositiveButton("Sign out", (d, w) -> {
+                    Cloud.signOut(prefs);
                     prefs.edit().remove("accountEmail").remove("accountMobile")
                             .remove("accountSource")
                             .putBoolean("accountPromptDone", true).commit();
@@ -3556,6 +3750,7 @@ public class MainActivity extends Activity {
         e.putString("history", prependHistory(historyLine, eventMs));
         e.commit(); // synchronous: a recents-swipe kill cannot lose stats
         appendSessionLog(minutes, grown, coins, eventMs);
+        Cloud.queueBackup(this); // auto cloud backup after a session
     }
 
     private void completeSession() {
@@ -3579,6 +3774,13 @@ public class MainActivity extends Activity {
                 + " complete.", minutes);
         refreshIdleKeepMessage();
         refreshStats();
+        // v43: free users may see one interstitial after a completed
+        // session (max once / 30 min, never Premium). Delayed so the
+        // grown tree + coins are seen first.
+        handler.postDelayed(() -> {
+            if (SessionService.activityForeground && !isFinishing())
+                Ads.maybeShowInterstitial(this, prefs);
+        }, 3000L);
     }
 
     private void failSession() {
@@ -4040,7 +4242,7 @@ public class MainActivity extends Activity {
                             + "battery to unrestricted for Focus Grove."
                     : "In Settings: Accessibility > Installed apps > Focus Grove > turn On. "
                             + "Focus Grove only checks which app is open — it cannot read your "
-                            + "screen or anything you type. Works fully offline.");
+                            + "screen or anything you type. Blocking works offline.");
         }
         if (blockStatusText == null) return;
         String apps = count + (count == 1 ? " app" : " apps") + " chosen to block";
@@ -5212,9 +5414,10 @@ public class MainActivity extends Activity {
             paint.setStyle(Paint.Style.FILL);
             paint.setShader(new android.graphics.LinearGradient(
                     0, 0, 0, h,
-                    new int[]{skyTop, lerpColor(skyTop, skyBottom, 0.38f),
-                            lerpColor(skyTop, skyBottom, 0.72f), skyBottom},
-                    new float[]{0f, 0.42f, 0.74f, 1f},
+                    new int[]{lerpColor(skyTop, 0xFF1B3A5C, period == 3 ? 0f : 0.18f),
+                            skyTop, lerpColor(skyTop, skyBottom, 0.45f),
+                            lerpColor(skyTop, skyBottom, 0.78f), skyBottom},
+                    new float[]{0f, 0.28f, 0.58f, 0.84f, 1f},
                     android.graphics.Shader.TileMode.CLAMP));
             c.drawRect(0, 0, w, h, paint);
             paint.setShader(null);
@@ -5309,6 +5512,39 @@ public class MainActivity extends Activity {
             path.lineTo(0, groundY);
             path.close();
             c.drawPath(path, paint);
+            paint.setAlpha(255);
+
+            // Pine-forest silhouette ridge: dozens of tiny conifers
+            // in two depth rows, hazed by distance (aerial depth).
+            for (int row = 0; row < 2; row++) {
+                paint.setColor(period == 3 ? 0xFF10241A
+                        : row == 0 ? 0xFF6E9A8C : 0xFF4E7D63);
+                paint.setAlpha(period == 3 ? 200 : row == 0 ? 110 : 165);
+                float baseY = groundY - h * (row == 0 ? 0.145f : 0.095f);
+                for (int i = 0; i < 34; i++) {
+                    float tx = (i + (row == 0 ? 0.25f : 0.75f)) * w / 34f;
+                    float th = (10f + grass[(i * 11 + row * 5) % grass.length] * 15f)
+                            * density * (row == 0 ? 0.8f : 1.15f);
+                    float ty = baseY + (float) Math.sin(i * 1.7 + row) * h * 0.012f;
+                    path.reset();
+                    path.moveTo(tx, ty - th);
+                    path.lineTo(tx - th * 0.34f, ty);
+                    path.lineTo(tx + th * 0.34f, ty);
+                    path.close();
+                    c.drawPath(path, paint);
+                    c.drawRect(tx - th * 0.05f, ty, tx + th * 0.05f,
+                            ty + th * 0.18f, paint);
+                }
+            }
+            paint.setAlpha(255);
+            // Soft cloud shadows drifting on the far hills.
+            paint.setColor(0xFF173F2C);
+            for (int i = 0; i < 3; i++) {
+                paint.setAlpha(period == 3 ? 26 : 34);
+                float shx = w * (0.16f + i * 0.34f);
+                c.drawOval(shx - w * 0.17f, groundY - h * 0.17f,
+                        shx + w * 0.17f, groundY - h * 0.045f, paint);
+            }
             paint.setAlpha(255);
 
             // Distant hills (two layers)
@@ -5430,6 +5666,15 @@ public class MainActivity extends Activity {
                         py + 5f * density, paint);
             }
             paint.setAlpha(255);
+            // Worn sunlit clearing around the tree base.
+            paint.setShader(new android.graphics.RadialGradient(
+                    cx, groundY + h * 0.02f, w * 0.30f,
+                    new int[]{0x2EFFE9B0, 0x00FFE9B0},
+                    new float[]{0f, 1f},
+                    android.graphics.Shader.TileMode.CLAMP));
+            c.drawOval(cx - w * 0.30f, groundY - h * 0.035f,
+                    cx + w * 0.30f, groundY + h * 0.075f, paint);
+            paint.setShader(null);
             paint.setShader(new android.graphics.RadialGradient(
                     cx, groundY, w * 0.15f,
                     new int[]{lerpColor(C_SOIL, C_WHITE, 0.18f), C_SOIL,
@@ -5657,15 +5902,18 @@ public class MainActivity extends Activity {
             float refHShadow = 248f * density * Math.min(1f,
                     Math.min(w / (300f * density), h / (248f * density)));
             paint.setStyle(Paint.Style.FILL);
-            paint.setColor(0xFF14532D);
-            for (int sh = 3; sh >= 1; sh--) {
-                paint.setAlpha(16 + (3 - sh) * 14);
-                float swd = refHShadow * (0.23f + sh * 0.05f) * grow;
-                canvas.drawOval(cx - swd + refHShadow * 0.03f * grow,
-                        groundY - h * 0.010f - sh * density,
-                        cx + swd + refHShadow * 0.03f * grow,
-                        groundY + h * 0.030f + sh * 2f * density, paint);
-            }
+            float swd = refHShadow * 0.38f * grow;
+            paint.setShader(new android.graphics.RadialGradient(
+                    cx + refHShadow * 0.03f * grow, groundY + h * 0.012f,
+                    Math.max(1f, swd),
+                    new int[]{0x5C0E2A1A, 0x2E0E2A1A, 0x000E2A1A},
+                    new float[]{0f, 0.55f, 1f},
+                    android.graphics.Shader.TileMode.CLAMP));
+            canvas.drawOval(cx - swd + refHShadow * 0.03f * grow,
+                    groundY - h * 0.022f,
+                    cx + swd + refHShadow * 0.03f * grow,
+                    groundY + h * 0.046f, paint);
+            paint.setShader(null);
             paint.setAlpha(255);
 
             if (progress < 0.045f && witherAmt < 0.5f) {
@@ -5728,16 +5976,20 @@ public class MainActivity extends Activity {
             float fit = Math.min(1f, Math.min(w / (300f * density),
                     h / (248f * density)));
             float refH = 248f * density * fit;
-            // Species proportions (original code-drawn trees):
-            // 0 Oak, 1 Pine, 2 Cherry Blossom, 3 Banyan, 4 Palm, 5 Maple.
+            // Species proportions (original code-drawn trees, v42):
+            // 0 Oak (free), 1 Cherry Blossom, 2 Banyan, 3 Palm,
+            // 4 Maple, 5 Peepal, 6 Mango, 7 Gulmohar, 8 Jacaranda,
+            // 9 Redwood, 10 Willow, 11 Bonsai. Rest Premium.
             int species = Premium.treeStyle;
-            float trunkScale = species == 1 ? 1.12f : species == 3 ? 0.84f
-                    : species == 4 ? 1.38f : species == 2 ? 0.94f : 1f;
-            float canopyScale = species == 1 ? 0.66f : species == 3 ? 1.20f
-                    : species == 4 ? 0.92f : species == 2 ? 1.10f
-                    : species == 5 ? 1.05f : 1f;
-            float trunkWScale = species == 1 ? 0.72f : species == 3 ? 1.55f
-                    : species == 4 ? 0.52f : 1f;
+            // {trunkH, canopy, trunkW} scale per species.
+            final float[][] SP = {
+                {1f,1f,1f}, {0.94f,1.10f,0.9f}, {0.84f,1.20f,1.55f},
+                {1.38f,0.92f,0.52f}, {1f,1.05f,0.95f}, {0.92f,1.16f,1.25f},
+                {0.86f,1.12f,1.3f}, {0.95f,1.28f,0.8f}, {1.05f,1.12f,0.75f},
+                {1.45f,0.58f,1.15f}, {0.95f,1.05f,0.9f}, {0.55f,0.85f,1.1f}};
+            float trunkScale = SP[species][0];
+            float canopyScale = SP[species][1];
+            float trunkWScale = SP[species][2];
             float trunkH = refH * 0.42f * grow * trunkScale;
             float trunkW = Math.max(7f * density,
                     refH * 0.069f * grow * trunkWScale);
@@ -5750,7 +6002,7 @@ public class MainActivity extends Activity {
                     * (1f - witherAmt);
             float droop = canopyR * 0.34f * witherAmt;
             float topX = cx + sway * 0.5f + refH * 0.04f * witherAmt
-                    + (species == 4 ? refH * 0.10f * grow : 0f);
+                    + (species == 3 ? refH * 0.10f * grow : 0f);
 
             // Roots
             paint.setStyle(Paint.Style.STROKE);
@@ -5784,8 +6036,35 @@ public class MainActivity extends Activity {
             path.quadTo(cx + trunkW * 0.42f, groundY - trunkH * 0.55f,
                     cx + trunkW / 2f, groundY);
             path.close();
-            paint.setColor(lerpColor(C_TRUNK, C_TRUNK_W, witherAmt));
+            int trunkCol = species == 9 ? 0xFF7A4A36 : C_TRUNK;
+            int trunkBody = lerpColor(trunkCol, C_TRUNK_W, witherAmt);
+            // Cylindrical shading: dark edges, warm lit centre-left.
+            paint.setShader(new android.graphics.LinearGradient(
+                    cx - trunkW * 0.55f, 0, cx + trunkW * 0.55f, 0,
+                    new int[]{lerpColor(trunkBody, 0xFF241209, 0.55f),
+                            lerpColor(trunkBody, 0xFFE8C39A, 0.34f),
+                            trunkBody,
+                            lerpColor(trunkBody, 0xFF241209, 0.62f)},
+                    new float[]{0f, 0.34f, 0.62f, 1f},
+                    android.graphics.Shader.TileMode.CLAMP));
             canvas.drawPath(path, paint);
+            paint.setShader(null);
+            if (species == 11) {
+                // Bonsai pot at the base.
+                paint.setStyle(Paint.Style.FILL);
+                float pw = refH * 0.34f * grow, ph = refH * 0.10f * grow;
+                paint.setColor(0xFF8A4B34);
+                path.reset();
+                path.moveTo(cx - pw / 2, groundY - ph);
+                path.lineTo(cx + pw / 2, groundY - ph);
+                path.lineTo(cx + pw * 0.38f, groundY);
+                path.lineTo(cx - pw * 0.38f, groundY);
+                path.close();
+                canvas.drawPath(path, paint);
+                paint.setColor(0xFFA85F42);
+                canvas.drawRect(cx - pw / 2, groundY - ph,
+                        cx + pw / 2, groundY - ph * 0.78f, paint);
+            }
             paint.setStyle(Paint.Style.STROKE);
             paint.setStrokeWidth(1.8f * density);
             paint.setColor(C_TRUNK_D);
@@ -5855,9 +6134,9 @@ public class MainActivity extends Activity {
             canvas.drawCircle(cx + canopyR * 0.10f + sway * 0.4f,
                     canopyY + droop + canopyR * 0.16f, canopyR * 0.94f, paint);
             paint.setAlpha(255);
-            if (species == 1) {
+            if (species == 9) {
                 drawPine(canvas, cx, canopyY + droop, canopyR, sway, animNow);
-            } else if (species == 4) {
+            } else if (species == 3) {
                 drawPalm(canvas, topX, groundY - trunkH + droop, canopyR,
                         sway, animNow);
             } else {
@@ -5869,8 +6148,10 @@ public class MainActivity extends Activity {
                         sway * 0.85f, 0.94f, GREENS_MID, animNow, 1.0f);
                 drawCanopyLayer(canvas, cx, canopyY + droop, canopyR,
                         sway * 1.15f, 0.80f, GREENS_FRONT, animNow, 1.45f);
-                if (species == 3) drawBanyanRoots(canvas, cx, canopyY + droop,
+                if (species == 2) drawBanyanRoots(canvas, cx, canopyY + droop,
                         canopyR, sway, animNow, groundY);
+                if (species == 10) drawWillowStrands(canvas, cx,
+                        canopyY + droop, canopyR, sway, animNow);
             }
 
             // Sunlit highlights on the front layer
@@ -5885,8 +6166,8 @@ public class MainActivity extends Activity {
             }
 
             // Leaf speckle texture on the canopy (deterministic seeds)
-            if (witherAmt < 0.85f && species != 1 && species != 4) {
-                for (int i = 0; i < 240; i++) {
+            if (witherAmt < 0.85f && species != 3 && species != 9) {
+                for (int i = 0; i < 380; i++) {
                     float a = leafSeed[(i * 3) % leafSeed.length] * 6.283f;
                     float rr = (0.25f + leafSeed[(i * 3 + 1) % leafSeed.length] * 0.72f)
                             * canopyR * 0.92f * (0.35f + 0.65f * progress);
@@ -5903,6 +6184,12 @@ public class MainActivity extends Activity {
                     canvas.translate(lx2, ly2);
                     canvas.rotate(leafSeed[(i * 5 + 1) % leafSeed.length] * 360f);
                     canvas.drawOval(-lr2, -lr2 * 0.42f, lr2, lr2 * 0.42f, paint);
+                    // Centre vein so each speck reads as a leaf.
+                    paint.setStyle(Paint.Style.STROKE);
+                    paint.setStrokeWidth(Math.max(0.8f, lr2 * 0.16f));
+                    paint.setAlpha((int) (90f * (1f - witherAmt)));
+                    canvas.drawLine(-lr2 * 0.8f, 0, lr2 * 0.8f, 0, paint);
+                    paint.setStyle(Paint.Style.FILL);
                     canvas.restore();
                 }
                 paint.setAlpha(255);
@@ -5910,9 +6197,12 @@ public class MainActivity extends Activity {
 
             // Flowers first, then fruit as the tree matures
             float flowerIn = smoothstep(0.68f, 0.80f, progress) * (1f - witherAmt)
-                    * (species == 2 ? 1f : species == 0 || species == 3 ? 0.7f : 0f);
+                    * (species == 1 || species == 7 || species == 8 ? 1f
+                    : species == 0 || species == 2 || species == 5
+                    ? 0.7f : 0f);
             if (flowerIn > 0.01f) {
-                paint.setColor(C_FLOWER);
+                paint.setColor(species == 7 ? 0xFFE64A2E
+                        : species == 8 ? 0xFFB39DDB : C_FLOWER);
                 paint.setAlpha((int) (255f * flowerIn));
                 for (float[] f : FLOWERS) {
                     canvas.drawCircle(cx + f[0] * canopyR + sway,
@@ -5922,14 +6212,16 @@ public class MainActivity extends Activity {
                 paint.setAlpha(255);
             }
             float fruitIn = smoothstep(0.85f, 0.97f, progress) * (1f - witherAmt)
-                    * (species == 0 || species == 3 ? 1f : 0f);
+                    * (species == 0 || species == 2 || species == 6
+                    || species == 5 ? 1f : 0f);
             if (fruitIn > 0.01f) {
                 for (float[] f : FRUIT) {
                     float fx = cx + f[0] * canopyR + sway;
                     float fy = canopyY + f[1] * canopyR;
                     float fr = Math.max(5f * density, canopyR * 0.062f) * fruitIn;
-                    paint.setColor(C_FRUIT);
-                    canvas.drawCircle(fx, fy, fr, paint);
+                    paint.setColor(species == 6 ? 0xFFF2A03D
+                            : species == 5 ? 0xFF7B4B94 : C_FRUIT);
+                    canvas.drawCircle(fx, fy, species == 6 ? fr * 1.25f : fr, paint);
                     paint.setColor(C_WHITE);
                     paint.setAlpha(150);
                     canvas.drawCircle(fx - fr * 0.32f, fy - fr * 0.32f, fr * 0.30f, paint);
@@ -6108,6 +6400,32 @@ public class MainActivity extends Activity {
             paint.setStyle(Paint.Style.FILL);
         }
 
+        /** Willow: long drooping strands from the canopy rim. */
+        private void drawWillowStrands(Canvas canvas, float cx,
+                                       float canopyY, float canopyR,
+                                       float sway, long now) {
+            paint.setStyle(Paint.Style.STROKE);
+            paint.setStrokeCap(Paint.Cap.ROUND);
+            for (int i = -6; i <= 6; i++) {
+                float sx = cx + i * canopyR * 0.16f + sway;
+                float top = canopyY - canopyR * (0.55f - Math.abs(i) * 0.06f);
+                float len = canopyR * (1.25f - Math.abs(i) * 0.07f)
+                        * (0.35f + 0.65f * progress);
+                float wave = (float) Math.sin(now / 1100.0 + i * 0.9)
+                        * canopyR * 0.05f * (1f - witherAmt);
+                paint.setColor(lerpColor(i % 2 == 0 ? 0xFF7FA86B : 0xFF9DBE8C,
+                        0xFFA67C52, witherAmt));
+                paint.setAlpha(215);
+                paint.setStrokeWidth(Math.max(1.6f * density, canopyR * 0.020f));
+                path.reset(); path.moveTo(sx, top);
+                path.quadTo(sx + i * canopyR * 0.05f + wave, top + len * 0.55f,
+                        sx + i * canopyR * 0.09f + wave * 1.4f, top + len);
+                canvas.drawPath(path, paint);
+            }
+            paint.setAlpha(255);
+            paint.setStyle(Paint.Style.FILL);
+        }
+
         private void drawCanopyLayer(Canvas canvas, float cx, float canopyY,
                                      float canopyR, float sway, float scale,
                                      int[] palette, long now, float parallax) {
@@ -6119,14 +6437,27 @@ public class MainActivity extends Activity {
                         : i % 4 == 2 ? 0xFF0E2A1A : green,
                         i % 4 == 0 ? 0.14f : i % 4 == 2 ? 0.18f : 0f);
                 int brown = BROWNS[i % BROWNS.length];
-                if (Premium.treeStyle == 2) // Cherry Blossom
+                int sp = Premium.treeStyle;
+                if (sp == 1) // Cherry Blossom
                     green = lerpColor(green, i % 3 == 0 ? 0xFFF7C8D8
                             : 0xFFF2A8C4, 0.62f);
-                else if (Premium.treeStyle == 5) // Maple, autumn
+                else if (sp == 4) // Maple, autumn
                     green = lerpColor(green, i % 3 == 0 ? 0xFFE67E22
                             : i % 3 == 1 ? 0xFFD3542E : 0xFFE8B93C, 0.58f);
-                else if (Premium.treeStyle == 3) // Banyan, deep green
+                else if (sp == 2 || sp == 6) // Banyan/Mango deep green
                     green = lerpColor(green, 0xFF14532D, 0.30f);
+                else if (sp == 5) // Peepal, fresh light green
+                    green = lerpColor(green, 0xFF7FB069, 0.30f);
+                else if (sp == 7) // Gulmohar, flame red-orange bloom
+                    green = lerpColor(green, i % 3 == 0 ? 0xFFE64A2E
+                            : i % 3 == 1 ? 0xFFF07D3A : 0xFF3E7C3A, 0.55f);
+                else if (sp == 8) // Jacaranda, violet bloom
+                    green = lerpColor(green, i % 3 == 0 ? 0xFF9B7ED9
+                            : i % 3 == 1 ? 0xFFB39DDB : 0xFF5E8C61, 0.58f);
+                else if (sp == 10) // Willow, pale drooping green
+                    green = lerpColor(green, 0xFF9DBE8C, 0.36f);
+                else if (sp == 11) // Bonsai, deep sculpted green
+                    green = lerpColor(green, 0xFF1F5C3D, 0.32f);
                 int body = lerpColor(green, brown, witherAmt);
                 // Fill from the middle: centre masses appear first,
                 // outer masses grow in gradually as progress rises.
@@ -6143,10 +6474,12 @@ public class MainActivity extends Activity {
                 float bobY = (float) Math.cos(now / 900.0 + i * 2.11)
                         * canopyR * 0.010f * parallax * (1f - witherAmt);
                 float spread = 0.35f + 0.65f * fill;
-                float shapeX = Premium.treeStyle == 3 ? 1.22f
-                        : Premium.treeStyle == 2 ? 1.12f : 1f;
-                float shapeY = Premium.treeStyle == 3 ? 0.78f
-                        : Premium.treeStyle == 2 ? 0.88f : 1f;
+                float shapeX = sp == 2 || sp == 7 ? 1.30f
+                        : sp == 1 || sp == 5 || sp == 8 ? 1.14f
+                        : sp == 11 ? 1.10f : 1f;
+                float shapeY = sp == 2 || sp == 7 ? 0.68f
+                        : sp == 1 || sp == 8 ? 0.86f
+                        : sp == 10 ? 1.12f : sp == 11 ? 0.72f : 1f;
                 float bx = cx + BLOBS[i][0] * canopyR * scale * spread * shapeX
                         + sway + bobX;
                 float by = canopyY + BLOBS[i][1] * canopyR * scale * spread * shapeY
@@ -6173,6 +6506,24 @@ public class MainActivity extends Activity {
                 canvas.drawArc(rect, 185f, 105f, false, paint);
                 paint.setAlpha(255);
                 paint.setStyle(Paint.Style.FILL);
+                // Leaf-cluster texture: small deterministic tufts in
+                // light and shade break the flat circle into foliage.
+                for (int k = 0; k < 5; k++) {
+                    float seed = leafSeed[(i * 7 + k * 3) % leafSeed.length];
+                    float seed2 = leafSeed[(i * 5 + k * 11 + 1) % leafSeed.length];
+                    float ang = seed * 6.283f;
+                    float dist2 = r * (0.25f + seed2 * 0.58f);
+                    float tx2 = bx + (float) Math.cos(ang) * dist2;
+                    float ty2 = by + (float) Math.sin(ang) * dist2 * 0.86f;
+                    float tr2 = r * (0.13f + seed * 0.13f);
+                    boolean lit = Math.sin(ang) < -0.1f;
+                    paint.setColor(lerpColor(body,
+                            lit ? 0xFFFFF3C4 : 0xFF0E2A1A, lit ? 0.34f : 0.30f));
+                    paint.setAlpha(lit ? 105 : 95);
+                    canvas.drawOval(tx2 - tr2, ty2 - tr2 * 0.72f,
+                            tx2 + tr2, ty2 + tr2 * 0.72f, paint);
+                }
+                paint.setAlpha(255);
             }
         }
 
@@ -6208,12 +6559,17 @@ public class MainActivity extends Activity {
                             + (float) Math.sin(now / 700.0 + phase * 6.28) * 16f * density
                             + (float) Math.sin(now / 310.0 + phase * 12.0) * 5f * density;
                     float ly = h * 0.20f + t * fallSpan;
-                    float lr = (4.5f + size * 4.5f) * density;
+                    float lr = (4.5f + size * 4.5f) * density
+                            * (Premium.treeStyle == 1 || Premium.treeStyle == 7
+                            || Premium.treeStyle == 8 ? 1.35f : 1f);
                     paint.setStyle(Paint.Style.FILL);
-                    int leafGreen = Premium.treeStyle == 2
+                    int sp2 = Premium.treeStyle;
+                    int leafGreen = sp2 == 1
                             ? (i % 3 == 0 ? 0xFFF7C8D8 : 0xFFF2A8C4)
-                            : Premium.treeStyle == 5
+                            : sp2 == 4 || sp2 == 7
                             ? (i % 3 == 0 ? 0xFFE67E22 : 0xFFD3542E)
+                            : sp2 == 8
+                            ? (i % 3 == 0 ? 0xFFB39DDB : 0xFF9B7ED9)
                             : i % 3 == 0 ? 0xFF81C784
                             : i % 3 == 1 ? 0xFF66BB6A : 0xFFAED581;
                     paint.setColor(lerpColor(leafGreen, 0xFFA1887F, witherAmt));

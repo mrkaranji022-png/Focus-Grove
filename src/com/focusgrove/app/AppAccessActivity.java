@@ -54,7 +54,7 @@ public class AppAccessActivity extends PageActivity {
         card.addView(row("Screen time (Usage access)",
                 usageGranted()?"Granted":"Not granted",
                 ()->openSettings(Settings.ACTION_USAGE_ACCESS_SETTINGS)));
-        card.addView(label("No internet permission. No account. Your data stays on this phone.",
+        card.addView(label("Internet is used only for ads in the free version (Premium: no ads). Your focus data stays on this phone.",
                 13,Ui.MUTED,false));
     }
     void openSettings(String action){
