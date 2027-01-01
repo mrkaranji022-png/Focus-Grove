@@ -25,6 +25,23 @@ import java.util.Map;
  *  originally, per species. Old sessions (before species was stored
  *  in the log) show as Oak. */
 public class GardenActivity extends PageActivity {
+    // v45 garden types: Meadow free, rest Premium, high-quality scenes.
+    static final String[] GARDEN_STYLES = {"Meadow", "Royal Rose",
+            "Zen Garden", "Aurora Night", "Golden Autumn", "Crystal Pond"};
+    // sky, groundLight, groundDark, deco per style
+    static final int[][] GARDEN_COLORS = {
+            {0xFFEAF6E3, 0xFFB9D97E, 0xFF7FA85C, 0xFFFF8FB1},
+            {0xFFFFEEF4, 0xFFF7C8D8, 0xFFC96F92, 0xFFE91E63},
+            {0xFFF2EFE6, 0xFFE8DFC8, 0xFFB8A888, 0xFF5D8A66},
+            {0xFF101A3A, 0xFF3A5A8C, 0xFF1E3A5F, 0xFF7FFFD4},
+            {0xFFFFF3E0, 0xFFF2C879, 0xFFC97B2D, 0xFFE65100},
+            {0xFFE0F7FA, 0xFFB2EBF2, 0xFF4FB3BF, 0xFF00ACC1}};
+    private int gardenStyle() {
+        int i = prefs.getInt("gardenStyle", 0);
+        if (i < 0 || i >= GARDEN_STYLES.length) i = 0;
+        if (i > 0 && !Premium.isUnlocked(prefs)) i = 0;
+        return i;
+    }
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
@@ -45,12 +62,9 @@ public class GardenActivity extends PageActivity {
     private void render() {
         Premium.enforceExpiry(prefs);
         boolean unlocked = Premium.isUnlocked(prefs);
-        if (shownUnlocked != null && shownUnlocked == unlocked
-                && page.getChildCount() > 2) return;
-        shownUnlocked = unlocked;
+        shownUnlocked = unlocked; // v45: always rebuild, never stale/empty
         page.removeViews(2, page.getChildCount() - 2);
-        if (!unlocked) { locked(); return; }
-        build();
+        build(); // free basic garden; premium styles locked in build()
     }
 
     private void locked() {
@@ -71,6 +85,44 @@ public class GardenActivity extends PageActivity {
     }
 
     private void build() {
+        final int style = gardenStyle();
+        LinearLayout styleCard = Ui.card(this);
+        styleCard.setBackground(Ui.rounded(GARDEN_COLORS[style][0], 24, this));
+        page.addView(styleCard);
+        styleCard.addView(center("Garden type \u00B7 " + GARDEN_STYLES[style],
+                18, style == 3 ? 0xFFFFFFFF : Ui.TEXT, true));
+        android.widget.HorizontalScrollView hsv =
+                new android.widget.HorizontalScrollView(this);
+        hsv.setHorizontalScrollBarEnabled(false);
+        LinearLayout chips = new LinearLayout(this);
+        chips.setOrientation(LinearLayout.HORIZONTAL);
+        for (int i = 0; i < GARDEN_STYLES.length; i++) {
+            final int idx = i;
+            boolean lockedStyle = idx > 0 && !Premium.isUnlocked(prefs);
+            Button chip = button(GARDEN_STYLES[idx]
+                    + (lockedStyle ? " \uD83D\uDD12 Premium" : idx == 0 ? " \u00B7 Free" : ""));
+            chip.setTextSize(14);
+            LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT, dp(48));
+            clp.setMargins(dp(4), dp(10), dp(4), dp(4));
+            chip.setLayoutParams(clp);
+            if (idx == style) Ui.stylePrimary(chip, this);
+            chip.setOnClickListener(v -> {
+                if (lockedStyle) {
+                    startActivity(new Intent(this, PremiumActivity.class));
+                } else {
+                    prefs.edit().putInt("gardenStyle", idx).commit();
+                    shownUnlocked = null; render();
+                }
+            });
+            chips.addView(chip);
+        }
+        hsv.addView(chips);
+        styleCard.addView(hsv);
+        styleCard.addView(center(style == 0
+                ? "Meadow is free. Royal Rose, Zen, Aurora Night, Golden Autumn and Crystal Pond are Premium garden types."
+                : "Premium garden type active \u2014 decorations and rare effects on every tree tile.",
+                13, style == 3 ? 0xFFDCE8FF : Ui.MUTED, false));
         List<SessionStats.Entry> grown = new ArrayList<SessionStats.Entry>();
         for (SessionStats.Entry e : SessionStats.entries(prefs))
             if (e.grown) grown.add(e);
@@ -78,7 +130,8 @@ public class GardenActivity extends PageActivity {
 
         LinearLayout head = Ui.card(this);
         page.addView(head);
-        head.addView(center(grown.size() + (grown.size() == 1 ? " tree" : " trees")
+        int totalTrees = Math.max(grown.size(), prefs.getInt("treesGrown", 0));
+        head.addView(center(totalTrees + (totalTrees == 1 ? " tree" : " trees")
                 + " in your garden", 20, Ui.TEXT, true));
         Map<String, Integer> bySpecies = new HashMap<String, Integer>();
         for (SessionStats.Entry e : grown) {
@@ -94,7 +147,9 @@ public class GardenActivity extends PageActivity {
             }
         }
         TextView counts = center(sb.length() == 0
-                ? "Grow a tree in a focus session and it will appear here."
+                ? (totalTrees > 0
+                    ? "Your grown trees are counted above. New sessions will appear here with date and subject."
+                    : "Grow a tree in a focus session and it will appear here.")
                 : sb.toString(), 14, Ui.MUTED, false);
         counts.setPadding(dp(4), dp(8), dp(4), dp(2));
         head.addView(counts);
@@ -111,13 +166,13 @@ public class GardenActivity extends PageActivity {
             SessionStats.Entry e = grown.get(i);
             LinearLayout tile = new LinearLayout(this);
             tile.setOrientation(LinearLayout.VERTICAL);
-            tile.setBackground(Ui.rounded(Ui.CARD, 20, this));
+            tile.setBackground(Ui.rounded(GARDEN_COLORS[style][0], 20, this));
             tile.setPadding(dp(6), dp(10), dp(6), dp(10));
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                     0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
             lp.setMargins(dp(4), dp(4), dp(4), dp(4));
             tile.setLayoutParams(lp);
-            MiniTree tree = new MiniTree(this, e.tree);
+            MiniTree tree = new MiniTree(this, e.tree, style);
             tree.setLayoutParams(new LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.MATCH_PARENT, dp(84)));
             tile.addView(tree);
@@ -142,11 +197,14 @@ public class GardenActivity extends PageActivity {
     /** Small original species drawing for garden tiles. */
     static class MiniTree extends View {
         private final String species;
+        private final int style;
         private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
 
-        MiniTree(Context c, String species) {
+        MiniTree(Context c, String species) { this(c, species, 0); }
+        MiniTree(Context c, String species, int style) {
             super(c);
             this.species = species;
+            this.style = style;
         }
 
         @Override protected void onDraw(Canvas cv) {
@@ -154,12 +212,52 @@ public class GardenActivity extends PageActivity {
             float cx = w / 2f, ground = h * 0.92f;
             // ground: soft radial clearing + tree shadow
             p.setShader(new android.graphics.RadialGradient(cx, ground,
-                    w * 0.42f, new int[]{0xFFB9D97E, 0xFF7FA85C, 0x007FA85C},
+                    w * 0.42f, new int[]{GARDEN_COLORS[style][1], GARDEN_COLORS[style][2], GARDEN_COLORS[style][2] & 0x00FFFFFF},
                     new float[]{0f, 0.7f, 1f},
                     android.graphics.Shader.TileMode.CLAMP));
             cv.drawOval(cx - w * 0.42f, ground - h * 0.07f,
                     cx + w * 0.42f, ground + h * 0.07f, p);
             p.setShader(null);
+            // Premium decorations / rare effects per garden type.
+            p.setColor(GARDEN_COLORS[style][3]);
+            for (int i = 0; i < 14; i++) {
+                float fx = w * (0.08f + 0.84f * ((i * 37 % 13) / 12f));
+                float fy = h * (0.80f + 0.14f * ((i * 53 % 7) / 6f));
+                if (style == 3) { // aurora stars/sparkles
+                    p.setAlpha(160 + (i % 3) * 40);
+                    cv.drawCircle(fx, h * (0.08f + 0.3f * ((i * 29 % 9) / 8f)),
+                            w * 0.012f, p);
+                } else if (style == 2) { // zen stones
+                    p.setColor(0xFF9E968A); p.setAlpha(255);
+                    cv.drawOval(fx - w*0.05f, fy - h*0.02f, fx + w*0.05f, fy + h*0.02f, p);
+                    p.setColor(GARDEN_COLORS[style][3]);
+                } else if (style == 5) { // crystal pond ripples
+                    p.setAlpha(110); p.setStyle(Paint.Style.STROKE);
+                    p.setStrokeWidth(2f);
+                    cv.drawOval(fx - w*0.09f, fy - h*0.025f, fx + w*0.09f, fy + h*0.025f, p);
+                    p.setStyle(Paint.Style.FILL);
+                } else { // flowers / petals / leaves
+                    p.setAlpha(220);
+                    for (int k = 0; k < 5; k++) {
+                        double a = k * Math.PI * 2 / 5;
+                        cv.drawCircle(fx + (float)Math.cos(a)*w*0.018f,
+                                fy + (float)Math.sin(a)*h*0.018f, w*0.014f, p);
+                    }
+                    p.setColor(0xFFFFF59D);
+                    cv.drawCircle(fx, fy, w*0.011f, p);
+                    p.setColor(GARDEN_COLORS[style][3]);
+                }
+            }
+            p.setAlpha(255);
+            if (style == 3) { // aurora ribbon
+                p.setColor(0xFF64FFDA); p.setAlpha(70);
+                Path aur = new Path();
+                aur.moveTo(0, h*0.22f);
+                aur.quadTo(w*0.5f, h*0.02f, w, h*0.20f);
+                aur.lineTo(w, h*0.30f);
+                aur.quadTo(w*0.5f, h*0.12f, 0, h*0.32f);
+                aur.close(); cv.drawPath(aur, p); p.setAlpha(255);
+            }
             p.setColor(0xFF14532D); p.setAlpha(70);
             cv.drawOval(cx - w * 0.20f, ground - h * 0.025f,
                     cx + w * 0.24f, ground + h * 0.035f, p);

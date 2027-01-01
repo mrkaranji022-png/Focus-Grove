@@ -1003,6 +1003,7 @@ public class MainActivity extends Activity {
                     new LinearLayout.LayoutParams(0, dp(9), 1f - frac));
         }
         refreshWeekChart();
+        refreshCalendar(); // v45: calendar bottom stats stay fresh
     }
 
     private void refreshWeekChart() {
@@ -2405,17 +2406,12 @@ public class MainActivity extends Activity {
         });
         content.addView(resetBtn);
 
-        Button skip = button("Skip for now");
-        LinearLayout.LayoutParams sLp = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, dp(54));
-        sLp.setMargins(0, dp(10), 0, 0);
-        skip.setLayoutParams(sLp);
-        skip.setOnClickListener(v -> {
-            prefs.edit().putBoolean("accountPromptDone", true).commit();
-            if (accountSheet != null) accountSheet.dismiss();
-        });
-        content.addView(skip);
         accountSheet = bottomSheet("Cloud account", content);
+        // No "Skip for now" button (v45). Back / outside tap still
+        // closes the sheet so the user is never trapped, and the
+        // one-time prompt is not shown again after closing.
+        accountSheet.setOnDismissListener(d ->
+                prefs.edit().putBoolean("accountPromptDone", true).commit());
     }
 
     private void chooseGoogleAccount() {
@@ -4620,13 +4616,18 @@ public class MainActivity extends Activity {
             row.addView(blank);
         }
 
-        calSummary.setText("Focus: " + monthMinutes + " min   \u2022   Trees grown: "
-                + monthTrees + "   \u2022   Active days: " + presentDays);
+        calSummary.setText("Present: " + presentDays + " days   \u2022   Absent: "
+                + absentDays + " days\nFocus: " + monthMinutes
+                + " min   \u2022   Trees grown: " + monthTrees);
 
         // Selected-day detail.
         List<LogEntry> sel = byDay.get(selectedDayKey);
-        int selGrown = 0;
-        if (sel != null) for (LogEntry e : sel) if (e.grown) selGrown++;
+        int selGrown = 0, selMinutes = 0;
+        if (sel != null) for (LogEntry e : sel) if (e.grown) {
+            selGrown++; selMinutes += e.minutes;
+        }
+        String selAtt = effectiveAttendance(selectedDayKey, selGrown,
+                overrides, todayKey, firstLogDayKey);
         StringBuilder detail = new StringBuilder();
         try {
             Date selDate = keyFmt.parse(selectedDayKey);
@@ -4634,6 +4635,10 @@ public class MainActivity extends Activity {
         } catch (Exception e) {
             detail.append(selectedDayKey);
         }
+        detail.append("\n").append("P".equals(selAtt) ? "Present"
+                : "A".equals(selAtt) ? "Absent" : "No record yet")
+                .append("  \u2022  ").append(selMinutes).append(" min  \u2022  ")
+                .append(selGrown).append(selGrown == 1 ? " tree" : " trees");
         if (sel == null || sel.isEmpty()) {
             detail.append("\nNo focus sessions this day.");
         } else {

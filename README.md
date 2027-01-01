@@ -6,7 +6,7 @@ Focus Grove is a free Android focus timer for students. Plant a tree and
 watch it grow during Pomodoro, Deep Work, Sprint, Flow State or your own
 Custom Plan sessions, per subject.
 
-## Features (v44)
+## Features (v45)
 
 - **Growing tree** — animated, high-detail tree that grows second by second
   with your session; full-screen timer; give up and the tree withers.
@@ -23,6 +23,8 @@ Custom Plan sessions, per subject.
 - **Cloud account (optional)** — email + password sign-in with Firebase;
   sessions, trees, subjects, garden, goals and settings sync to your account
   and restore on a new phone. Forgot-password reset by email.
+- **Garden types** — Meadow free; Royal Rose, Zen Garden, Aurora Night,
+  Golden Autumn and Crystal Pond Premium, with decorations/rare effects.
 - **Premium (₹100/month, ₹499/6 months, ₹899/year)** — 11 extra trees,
   7 royal themes, Insights, My Garden, Backup & export, Saved ambient
   mixes, Streak freeze, and **no ads**.
@@ -42,8 +44,7 @@ See [PRIVACY.md](PRIVACY.md).
 
 ## Download
 
-Latest APK: **Focus Grove.apk** (v44, versionCode 44, 5,666,717 bytes,
-SHA-256 `0653dc7dd8dcb00a6c9d4e46cd854b3e5f221ba6a34e90d44a2bb2118bedf71d`)
+Latest APK: **Focus Grove.apk** (v45, versionCode 45)
 from the GitHub Releases page. Android 8.0+ (API 26).
 
 ## License

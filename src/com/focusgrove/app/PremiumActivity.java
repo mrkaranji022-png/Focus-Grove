@@ -343,7 +343,7 @@ public class PremiumActivity extends PageActivity {
             {"Ambient sounds", "3", "6"},
             {"Clock faces", "2", "6"},
             {"Insights & deep stats", "\u00D7", "\u2713"},
-            {"My Garden collection", "\u00D7", "\u2713"},
+            {"My Garden types (5 Premium)", "\u00D7", "\u2713"},
             {"Backup & export", "\u00D7", "\u2713"},
             {"Saved ambient mixes", "\u00D7", "\u2713"},
             {"Streak freeze (2 / month)", "\u00D7", "\u2713"},

@@ -40,7 +40,6 @@ public class NotificationsActivity extends PageActivity {
         card.addView(toggleRow("Session reminders","A morning nudge to focus","notifReminders"));
         card.addView(toggleRow("Streak risk","Evening reminder if today is empty","notifStreak"));
         card.addView(toggleRow("Quiet hours","No reminders 10 pm \u2013 7 am","notifQuiet",true));
-        card.addView(toggleRow("Timer notification","Show running timer in notifications","notifTimer"));
         LinearLayout perm=Ui.card(this); page.addView(perm);
         perm.addView(label("Permission",19,Ui.TEXT,true));
         final TextView st=label("",15,Ui.MUTED,false); perm.addView(st);
