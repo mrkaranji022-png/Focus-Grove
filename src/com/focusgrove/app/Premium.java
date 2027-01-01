@@ -127,6 +127,7 @@ final class Premium {
         int accent = prefs.getInt("accentIndex", 0);
         if (isPremiumAccent(accent)) e.putInt("accentIndex", 0);
         e.putString("treeStyle", "Oak");
+        e.putInt("gardenStyle", 0); // Premium garden types lock again
         int mask = prefs.getInt("ambientMask", 0);
         e.putInt("ambientMask", mask & freeSoundMask());
         e.commit();
