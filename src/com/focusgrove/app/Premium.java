@@ -1,0 +1,166 @@
+package com.focusgrove.app;
+
+import android.content.Context;
+import android.content.SharedPreferences;
+
+/**
+ * Focus Grove Premium (v38).
+ *
+ * Honest scope: there is no Play Billing / Play developer account
+ * connected yet, so no real payment can be taken in this build.
+ * The unlock state is a local flag on this phone only, used to
+ * test the Premium experience. Real payment needs Google Play
+ * Billing plus the owner's Play developer account; the Premium
+ * page says this plainly and never fakes a payment success.
+ *
+ * Core stays free: timer, tree, Shield, Strict Mode, stats,
+ * Rain/Forest/Waves sounds, the free themes (Parchment, Grove,
+ * Sunset, Mint, Sand) and the
+ * Flip/Minimal clock faces. Premium gates only extras.
+ */
+final class Premium {
+    static final String KEY = "premiumUnlocked";
+    static final String EXPIRY_KEY = "premiumExpiryMs";
+    /** Plan lengths in calendar months, matching PLAN_NAMES. */
+    static final int[] PLAN_MONTHS = {1, 6, 12};
+    static final String PRICE = "\u20B9100/month";
+    /** Subscription plans: 1 month, 6 months, 1 year. */
+    static final String[] PLAN_NAMES = {"1 month", "6 months", "1 year"};
+    static final String[] PLAN_PRICES = {"\u20B9100", "\u20B9499", "\u20B9899"};
+    static final String[] PLAN_NOTES = {"\u20B9100/month",
+            "\u2248\u20B983/month \u00B7 save \u20B9101",
+            "\u2248\u20B975/month \u00B7 save \u20B9301 \u00B7 Best value"};
+
+    static int selectedPlan(SharedPreferences prefs) {
+        int i = prefs == null ? 0 : prefs.getInt("premiumPlan", 0);
+        return (i < 0 || i >= PLAN_NAMES.length) ? 0 : i;
+    }
+    /** Tree species, drawn originally in code (no image assets).
+     *  Oak + Pine are free; the rest are Premium. */
+    static final String[] TREE_TYPES = {"Oak", "Pine", "Cherry Blossom",
+            "Banyan", "Palm", "Maple"};
+    /** Cached species for TreeView, index into TREE_TYPES. */
+    static volatile int treeStyle = 0;
+
+    private Premium() { }
+
+    static long expiryMs(SharedPreferences prefs) {
+        return prefs == null ? 0L : prefs.getLong(EXPIRY_KEY, 0L);
+    }
+
+    /**
+     * Instant, restart-free check used by every gated feature.
+     * Expiry 0 means a legacy unlock from before expiry existed;
+     * it stays unlocked rather than expiring under the user.
+     */
+    static boolean isUnlocked(SharedPreferences prefs) {
+        if (prefs == null || !prefs.getBoolean(KEY, false)) return false;
+        long expiry = expiryMs(prefs);
+        return expiry == 0L || System.currentTimeMillis() < expiry;
+    }
+
+    /**
+     * The single activation path. When Play Billing is connected,
+     * its purchase-success callback must call exactly this, so
+     * Premium turns on in the same moment payment succeeds: one
+     * synchronous commit of flag + plan + expiry, then every gate
+     * (which reads isUnlocked live) opens with no app restart.
+     * Renewing early extends from the current expiry, never
+     * shortens what was already paid for.
+     */
+    static long activate(SharedPreferences prefs, int plan) {
+        if (plan < 0 || plan >= PLAN_NAMES.length) plan = 0;
+        long now = System.currentTimeMillis();
+        long base = isUnlocked(prefs) ? Math.max(now, expiryMs(prefs)) : now;
+        java.util.Calendar cal = java.util.Calendar.getInstance();
+        cal.setTimeInMillis(base);
+        cal.add(java.util.Calendar.MONTH, PLAN_MONTHS[plan]);
+        long expiry = cal.getTimeInMillis();
+        prefs.edit()
+                .putBoolean(KEY, true)
+                .putInt("premiumPlan", plan)
+                .putLong(EXPIRY_KEY, expiry)
+                .commit();
+        refreshTreeStyle(prefs);
+        return expiry;
+    }
+
+    /** If a subscription has run out, lock cleanly (free fallbacks). */
+    static boolean enforceExpiry(SharedPreferences prefs) {
+        if (prefs == null || !prefs.getBoolean(KEY, false)) return false;
+        long expiry = expiryMs(prefs);
+        if (expiry == 0L || System.currentTimeMillis() < expiry) return false;
+        setUnlocked(prefs, false);
+        return true;
+    }
+
+    static boolean isUnlocked(Context c) {
+        return isUnlocked(BlockStore.prefs(c));
+    }
+
+    static void setUnlocked(SharedPreferences prefs, boolean on) {
+        if (on) {
+            // Same instant path a real purchase will use.
+            activate(prefs, selectedPlan(prefs));
+            return;
+        }
+        // Locked again: one synchronous commit, falling back to
+        // free choices so nothing premium stays silently active.
+        // (Tree goes to Oak, as before; Pine stays selectable free.)
+        SharedPreferences.Editor e = prefs.edit();
+        e.putBoolean(KEY, false);
+        e.putLong(EXPIRY_KEY, 0L);
+        String face = prefs.getString("clockFace", "Flip");
+        if (isPremiumFace(face)) e.putString("clockFace", "Flip");
+        int accent = prefs.getInt("accentIndex", 0);
+        if (isPremiumAccent(accent)) e.putInt("accentIndex", 0);
+        e.putString("treeStyle", "Oak");
+        int mask = prefs.getInt("ambientMask", 0);
+        e.putInt("ambientMask", mask & freeSoundMask());
+        e.commit();
+        treeStyle = 0;
+    }
+
+    /** Themes (v34): Parchment, Grove, Sunset, Mint and Sand are
+     *  free; Tide, Rose, Ocean, Lavender, Autumn, Midnight and
+     *  Sakura are Premium. Indices match Ui.ACCENT_NAMES. */
+    static boolean isPremiumAccent(int idx) {
+        return idx == 1 || idx == 3 || idx == 5 || idx == 6
+                || idx == 8 || idx == 9 || idx == 10;
+    }
+
+    /** Sounds: Rain/Forest/Waves free, Cafe/Fireplace/Brown Premium. */
+    static boolean isPremiumSound(int idx) { return idx == 2 || idx == 4 || idx == 5; }
+
+    static int freeSoundMask() {
+        int m = 0;
+        for (int i = 0; i < 6; i++) if (!isPremiumSound(i)) m |= (1 << i);
+        return m;
+    }
+
+    /** Clock faces: Flip + Minimal free, the rest Premium. */
+    static boolean isPremiumFace(String face) {
+        return face != null && !"Flip".equals(face) && !"Minimal".equals(face);
+    }
+
+    static boolean isPremiumTreeStyle(String style) {
+        return style != null && !"Oak".equals(style) && !"Pine".equals(style)
+                && !"Classic".equals(style);
+    }
+
+    static String normalizeTree(String style) {
+        if (style == null || "Classic".equals(style)) return "Oak";
+        if ("Blossom".equals(style)) return "Cherry Blossom";
+        if ("Golden".equals(style)) return "Maple";
+        for (String t : TREE_TYPES) if (t.equals(style)) return style;
+        return "Oak";
+    }
+
+    static void refreshTreeStyle(SharedPreferences prefs) {
+        String s = normalizeTree(prefs.getString("treeStyle", "Oak"));
+        if (isPremiumTreeStyle(s) && !isUnlocked(prefs)) s = "Oak";
+        treeStyle = 0;
+        for (int i = 0; i < TREE_TYPES.length; i++)
+            if (TREE_TYPES[i].equals(s)) treeStyle = i;
+    }
+}

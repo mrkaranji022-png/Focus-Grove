@@ -1,0 +1,99 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="com.focusgrove.app"
+    android:versionCode="39"
+    android:versionName="39.0">
+
+    <!--
+      No uses-permission declared at all: no INTERNET, no storage, no contacts,
+      no QUERY_ALL_PACKAGES. App blocking uses an AccessibilityService that only
+      sees foreground package names (canRetrieveWindowContent=false).
+      The <queries> below lets the app list launchable apps for the block picker
+      without any permission.
+    -->
+    <!-- Screen Time: signature-level permission, granted by the user in
+         Settings > Usage access. Still NO internet or dangerous permissions. -->
+    <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS" />
+    <!-- Local reminders/timer notification (Android 13+ runtime permission). -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Foreground service so timer + ambient keep running in background.
+         Normal (non-dangerous) permissions; still NO internet. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.HOME" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.DIAL" />
+        </intent>
+    </queries>
+
+    <application
+        android:label="Focus Grove"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher"
+        android:hardwareAccelerated="true"
+        android:theme="@style/AppTheme"
+        android:allowBackup="false">
+        <activity
+            android:name=".MainActivity"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+        <activity
+            android:name=".AppPickerActivity"
+            android:exported="false"
+            android:screenOrientation="portrait" />
+        <activity
+            android:name=".GoalsActivity"
+            android:exported="false"
+            android:screenOrientation="portrait" />
+        <activity
+            android:name=".BlockActivity"
+            android:exported="false"
+            android:screenOrientation="portrait"
+            android:excludeFromRecents="true"
+            android:launchMode="singleTop" />
+        <activity android:name=".AchievementsActivity" android:exported="false" android:screenOrientation="portrait" />
+        <activity android:name=".StrictActivity" android:exported="false" android:screenOrientation="portrait" />
+        <activity android:name=".NotificationsActivity" android:exported="false" android:screenOrientation="portrait" />
+        <activity android:name=".AppAccessActivity" android:exported="false" android:screenOrientation="portrait" />
+        <activity android:name=".ClockFacesActivity" android:exported="false" android:screenOrientation="portrait" />
+        <activity android:name=".ProgressActivity" android:exported="false" android:screenOrientation="portrait" />
+        <activity android:name=".RecentSessionsActivity" android:exported="false" android:screenOrientation="portrait" />
+        <activity android:name=".PremiumActivity" android:exported="false" android:screenOrientation="portrait" />
+        <activity android:name=".InsightsActivity" android:exported="false" android:screenOrientation="portrait" />
+        <activity android:name=".GardenActivity" android:exported="false" android:screenOrientation="portrait" />
+        <activity android:name=".BackupActivity" android:exported="false" android:screenOrientation="portrait" />
+        <activity android:name=".AmbientMixesActivity" android:exported="false" android:screenOrientation="portrait" />
+        <activity android:name=".FullScreenTimerActivity" android:exported="false" />
+        <receiver android:name=".NotifyReceiver" android:exported="false" />
+        <service
+            android:name=".SessionService"
+            android:exported="false"
+            android:foregroundServiceType="mediaPlayback" />
+        <service
+            android:name=".FocusAccessibilityService"
+            android:label="Focus Grove"
+            android:exported="true"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/accessibility_service_config" />
+        </service>
+    </application>
+</manifest>
