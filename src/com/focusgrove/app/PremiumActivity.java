@@ -115,6 +115,16 @@ public class PremiumActivity extends PageActivity {
                 14, Ui.MUTED, false);
         note.setPadding(dp(8), dp(8), dp(8), dp(2));
         hero.addView(note);
+        if(!unlocked && !Premium.trialUsed(prefs)){
+            Button trial=primary("Start 3-day free Premium trial");
+            trial.setLayoutParams(new LinearLayout.LayoutParams(-1,dp(56)));
+            trial.setOnClickListener(v->{ if(Premium.startTrial(prefs)){
+                toast("3-day Premium trial started"); build(); }});
+            hero.addView(trial);
+            hero.addView(center("One trial per phone. After 3 days Premium locks again until you buy a plan.",13,Ui.MUTED,false));
+        } else if(Premium.isTrial(prefs)){
+            hero.addView(center("Free trial active. Enjoy Premium!",15,Ui.PRIMARY,true));
+        }
 
         // ---- Plan cards + big gold button ----
         LinearLayout showcase = new LinearLayout(this);
@@ -338,8 +348,8 @@ public class PremiumActivity extends PageActivity {
         String[][] features = {
             {"Focus timer & growing tree", "\u2713", "\u2713"},
             {"Shield & Strict Mode", "\u2713", "\u2713"},
-            {"Tree types", "1", "12"},
-            {"Themes (Day + Dark)", "1", "8"},
+            {"Tree types", "5", "12"},
+            {"Themes (Day + Dark)", "3", "8"},
             {"Ambient sounds", "3", "6"},
             {"Clock faces", "2", "6"},
             {"Insights & deep stats", "\u00D7", "\u2713"},
@@ -348,6 +358,8 @@ public class PremiumActivity extends PageActivity {
             {"Saved ambient mixes", "\u00D7", "\u2713"},
             {"Streak freeze (2 / month)", "\u00D7", "\u2713"},
             {"Premium profile badge", "\u00D7", "\u2713"},
+            {"Strict Pro + Exam Mode", "\u00D7", "\u2713"},
+            {"Shield schedules", "1", "Unlimited"},
             {"No ads", "\u00D7", "\u2713"},
         };
         for (int i = 0; i < features.length; i++)
@@ -355,10 +367,9 @@ public class PremiumActivity extends PageActivity {
                     features[i][2], i % 2 == 1));
 
         TextView tableNote = label(
-                "Free tree: Oak. Pro adds 11 famous trees: Cherry "
-                + "Blossom, Banyan, Palm, Maple, Peepal, Mango, "
-                + "Gulmohar, Jacaranda, Redwood, Willow and Bonsai. "
-                + "Free theme: Parchment; Pro adds 7 royal themes. "
+                "Free trees: Oak, Cherry Blossom, Banyan, Palm, Maple. "
+                + "Pro adds Peepal, Mango, Gulmohar, Jacaranda, Redwood, Willow, Bonsai. "
+                + "Free themes: Parchment, Emerald, Midnight; Pro adds 5 royal themes. "
                 + "Free sounds: Rain, Forest, Waves. "
                 + "Free clocks: Flip, Minimal. The free version also "
                 + "The free version shows Google ads; Premium removes them.",
@@ -391,7 +402,7 @@ public class PremiumActivity extends PageActivity {
             page.addView(trees);
             trees.addView(label("Tree type", 18, Ui.TEXT, true));
             trees.addView(label("Each tree is drawn and animated in the app. "
-                    + "Oak is free; the rest are Premium.", 13.5f, Ui.MUTED, false));
+                    + "5 trees free; the rest are Premium.", 13.5f, Ui.MUTED, false));
             String cur = Premium.normalizeTree(
                     prefs.getString("treeStyle", "Oak"));
             if (Premium.isPremiumTreeStyle(cur) && !unlocked) cur = "Oak";
@@ -446,7 +457,7 @@ public class PremiumActivity extends PageActivity {
 
     private void payViaUpi(int plan) {
         String amount = plan == 1 ? "499" : plan == 2 ? "899" : "100";
-        Uri uri = Uri.parse("upi://pay?pa=" + new String(android.util.Base64.decode("UkVEQUNURUQ=", android.util.Base64.DEFAULT)) + ""
+        Uri uri = Uri.parse("upi://pay?pa=REDACTED"
                 + "&pn=" + Uri.encode("Focus Grove Premium")
                 + "&am=" + amount + "&cu=INR"
                 + "&tn=" + Uri.encode("Focus Grove Premium"));

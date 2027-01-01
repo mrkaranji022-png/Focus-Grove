@@ -67,6 +67,11 @@ public class InsightsActivity extends PageActivity {
         card.addView(b);
     }
 
+    private void shareWeekly(int mins7,int trees7){
+        try{Intent i=new Intent(Intent.ACTION_SEND);i.setType("text/plain");
+        i.putExtra(Intent.EXTRA_TEXT,"My Focus Grove week: "+mins7+" focus minutes and "+trees7+" trees grown. Grow a tree while you focus!");
+        startActivity(Intent.createChooser(i,"Share weekly report"));}catch(Exception ignored){}
+    }
     private void stat(LinearLayout card, String title, String value) {
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
@@ -233,5 +238,14 @@ public class InsightsActivity extends PageActivity {
             if (err == null) recreate();
         });
         freeze.addView(fb);
+        LinearLayout rep=Ui.card(this);page.addView(rep);
+        rep.addView(label("Weekly report",18,Ui.TEXT,true));
+        rep.addView(label("Share your last 7 days of focus with friends.",14,Ui.MUTED,false));
+        Button rb=primary("Share weekly report");
+        rb.setLayoutParams(new LinearLayout.LayoutParams(-1,dp(54)));
+        rb.setOnClickListener(v->{int m=0,t=0;long cut=System.currentTimeMillis()-7L*24*3600*1000;
+          for(SessionStats.Entry e:SessionStats.entries(prefs)) if(e.grown&&e.epoch>=cut){m+=e.minutes;t++;}
+          shareWeekly(m,t);});
+        rep.addView(rb);
     }
 }

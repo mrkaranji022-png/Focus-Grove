@@ -68,7 +68,11 @@ public class FocusAccessibilityService extends AccessibilityService {
             cachedExempt = BlockStore.exemptPackages(this);
             cacheAtMs = now;
         }
-        if (cachedBlocked.isEmpty() || !cachedBlocked.contains(pkg)) return;
+        boolean reelsApp = pkg.equals("com.google.android.youtube")
+            || pkg.equals("com.instagram.android") || pkg.equals("com.facebook.katana");
+        boolean reelsBlock = reelsApp && Premium.isUnlocked(this)
+            && BlockStore.prefs(this).getBoolean("reelsBlock", false);
+        if (!reelsBlock && (cachedBlocked.isEmpty() || !cachedBlocked.contains(pkg))) return;
 
         // Never block ourselves, launcher, Settings, phone/dialer, emergency.
         if (cachedExempt.contains(pkg)) return;

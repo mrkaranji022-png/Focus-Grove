@@ -81,6 +81,24 @@ public class StrictActivity extends PageActivity {
             } else activate(mins);
         }); card.addView(act);
 
+        LinearLayout pro=Ui.card(this); page.addView(pro);
+        pro.addView(label("Premium Shield",19,Ui.TEXT,true));
+        final Switch proSw=new Switch(this); proSw.setText("Strict Pro: no early exit");
+        proSw.setTextColor(Ui.TEXT); proSw.setChecked(prefs.getBoolean("strictPro",false));
+        proSw.setOnCheckedChangeListener((v,on)->{
+            if(on && !Premium.isUnlocked(prefs)){v.setChecked(false);
+                startActivity(new Intent(this,PremiumActivity.class));return;}
+            prefs.edit().putBoolean("strictPro",on).commit();});
+        pro.addView(proSw);
+        final Switch reelsSw=new Switch(this);
+        reelsSw.setText("Block YouTube / Instagram / Facebook in sessions");
+        reelsSw.setTextColor(Ui.TEXT); reelsSw.setChecked(prefs.getBoolean("reelsBlock",false));
+        reelsSw.setOnCheckedChangeListener((v,on)->{
+            if(on && !Premium.isUnlocked(prefs)){v.setChecked(false);
+                startActivity(new Intent(this,PremiumActivity.class));return;}
+            prefs.edit().putBoolean("reelsBlock",on).commit();});
+        pro.addView(reelsSw);
+        pro.addView(label("Honest note: Focus Grove never reads your screen, so it cannot block only the Reels/Shorts feed inside an app. This Premium switch blocks those whole apps during focus and Strict Mode.",13,Ui.MUTED,false));
         LinearLayout em=Ui.card(this); page.addView(em);
         em.addView(label("Emergency unlock",19,Ui.TEXT,true));
         em.addView(label("Type the phrase, wait 60 seconds, then confirm. "
@@ -107,6 +125,9 @@ public class StrictActivity extends PageActivity {
             }}; h.post(r);
         });
         confirm.setOnClickListener(v->{
+            if(prefs.getBoolean("strictPro",false) && Premium.isUnlocked(prefs)
+                && prefs.getLong("strictUntil",0)>System.currentTimeMillis()){
+                toast("Strict Pro is on: no early exit"); return; }
             prefs.edit().putLong("strictUntil",0).commit();
             SessionService.sync(this);
             confirm.setEnabled(false); wait.setEnabled(true);

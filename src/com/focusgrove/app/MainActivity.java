@@ -2104,7 +2104,7 @@ public class MainActivity extends Activity {
         appearance.addView(themeRow);
         appearance.addView(leftLabel("Theme", 16, Ui.TEXT, true));
         appearance.addView(leftLabel(
-                "8 royal themes \u00B7 Parchment free, rest Premium.",
+                "8 royal themes \u00B7 3 free, rest Premium.",
                 13, Ui.MUTED, false));
         int currentAccent = prefs.getInt("accentIndex", 0);
         LinearLayout accentRow = null;
@@ -2162,6 +2162,9 @@ public class MainActivity extends Activity {
                 () -> startActivity(new Intent(this, AmbientMixesActivity.class))));
         prefsCard.addView(prefRow("Backup & export", premVal,
                 () -> startActivity(new Intent(this, BackupActivity.class))));
+        prefsCard.addView(prefRow("Exam Mode & schedules",
+                Premium.isUnlocked(prefs) ? "Premium" : "1 schedule free",
+                () -> startActivity(new Intent(this, ExamModeActivity.class))));
         prefsCard.addView(prefRow("Strict Mode",
                 BlockStore.strictActive(this) ? "On" : "Off",
                 () -> startActivity(new Intent(this, StrictActivity.class))));
@@ -2192,7 +2195,7 @@ public class MainActivity extends Activity {
         page.addView(about);
         about.addView(leftLabel("About Focus Grove", 18, Ui.TEXT, true));
         about.addView(leftLabel(
-                "v44.0 \u00B7 Focus data stays on this phone, and syncs to your " 
+                "v46.0 \u00B7 Focus data stays on this phone, and syncs to your " 
                 + "cloud account only if you sign in. "
                 + "Free version shows Google ads; Premium has no ads.", 14, Ui.MUTED, false));
     }

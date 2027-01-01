@@ -22,6 +22,8 @@ final class Premium {
     static final String EXPIRY_KEY = "premiumExpiryMs";
     static final String SOURCE_KEY = "premiumSource";
     static final String SOURCE_UPI = "upi";
+    static final String SOURCE_TRIAL = "trial";
+    static final boolean OWNER_BUILD = false; // owner APK flips this at build time only
     /** Plan lengths in calendar months, matching PLAN_NAMES. */
     static final int[] PLAN_MONTHS = {1, 6, 12};
     static final String PRICE = "\u20B9100/month";
@@ -58,10 +60,10 @@ final class Premium {
      * it stays unlocked rather than expiring under the user.
      */
     static boolean isUnlocked(SharedPreferences prefs) {
+        if (OWNER_BUILD) return true;
         if (prefs == null || !prefs.getBoolean(KEY, false)) return false;
-        // v40: only a paid (UPI-confirmed) unlock counts. Old test
-        // unlocks have no source and must not open Premium free.
-        if (!SOURCE_UPI.equals(prefs.getString(SOURCE_KEY, ""))) return false;
+        String src = prefs.getString(SOURCE_KEY, "");
+        if (!SOURCE_UPI.equals(src) && !SOURCE_TRIAL.equals(src)) return false;
         long expiry = expiryMs(prefs);
         return expiry == 0L || System.currentTimeMillis() < expiry;
     }
@@ -97,7 +99,7 @@ final class Premium {
     static boolean enforceExpiry(SharedPreferences prefs) {
         if (prefs == null || !prefs.getBoolean(KEY, false)) return false;
         long expiry = expiryMs(prefs);
-        boolean paid = SOURCE_UPI.equals(prefs.getString(SOURCE_KEY, ""));
+        String src=prefs.getString(SOURCE_KEY,""); boolean paid = SOURCE_UPI.equals(src)||SOURCE_TRIAL.equals(src);
         if (paid && (expiry == 0L || System.currentTimeMillis() < expiry))
             return false;
         // Expired, or a legacy/test unlock: lock cleanly.
@@ -105,6 +107,15 @@ final class Premium {
         return true;
     }
 
+    static boolean trialUsed(SharedPreferences prefs){ return prefs!=null && prefs.getBoolean("trialUsed",false); }
+    static boolean startTrial(SharedPreferences prefs){
+        if(prefs==null||trialUsed(prefs)||isUnlocked(prefs)) return false;
+        long expiry=System.currentTimeMillis()+3L*24*3600*1000;
+        prefs.edit().putBoolean(KEY,true).putBoolean("trialUsed",true)
+          .putLong(EXPIRY_KEY,expiry).putString(SOURCE_KEY,SOURCE_TRIAL).commit();
+        refreshTreeStyle(prefs); return true;
+    }
+    static boolean isTrial(SharedPreferences prefs){ return prefs!=null && SOURCE_TRIAL.equals(prefs.getString(SOURCE_KEY,"")) && isUnlocked(prefs); }
     static boolean isUnlocked(Context c) {
         return isUnlocked(BlockStore.prefs(c));
     }
@@ -137,7 +148,7 @@ final class Premium {
     /** Themes (v42 curated): only Parchment (index 0) is free;
      *  the other seven royal themes are Premium.
      *  Indices match Ui.ACCENT_NAMES. */
-    static boolean isPremiumAccent(int idx) { return idx != 0; }
+    static boolean isPremiumAccent(int idx) { return idx!=0 && idx!=2 && idx!=4; } // Parchment, Emerald, Midnight(dark) free
 
     /** Sounds: Rain/Forest/Waves free, Cafe/Fireplace/Brown Premium. */
     static boolean isPremiumSound(int idx) { return idx == 2 || idx == 4 || idx == 5; }
@@ -154,8 +165,10 @@ final class Premium {
     }
 
     static boolean isPremiumTreeStyle(String style) {
-        return style != null && !"Oak".equals(style)
-                && !"Classic".equals(style);
+        if(style==null) return false;
+        String[] free={"Oak","Cherry Blossom","Banyan","Palm","Maple","Classic"};
+        for(String t:free) if(t.equals(style)) return false;
+        return true;
     }
 
     static String normalizeTree(String style) {

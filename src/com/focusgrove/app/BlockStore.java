@@ -53,7 +53,7 @@ final class BlockStore {
     }
 
     static boolean blockingActive(Context c) {
-        return sessionActive(c) || strictActive(c);
+        return sessionActive(c) || strictActive(c) || scheduleActive(c);
     }
 
     static boolean sessionActive(Context c) {
@@ -70,6 +70,14 @@ final class BlockStore {
         return System.currentTimeMillis() < p.getLong("endTimeMs", 0);
     }
 
+    static boolean scheduleActive(Context c){
+        java.util.Set<String> set=prefs(c).getStringSet("shieldSchedules",null);
+        if(set==null||set.isEmpty())return false;
+        int h=java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY);
+        for(String t:set){try{String[]a=t.split("-");int st=Integer.parseInt(a[0]),en=Integer.parseInt(a[1]);
+            if(h>=st&&h<en)return true;}catch(Exception ignored){}}
+        return false;
+    }
     static long strictUntil(Context c) {
         return prefs(c).getLong("strictUntil", 0);
     }
