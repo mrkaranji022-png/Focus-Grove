@@ -26,13 +26,13 @@ final class Premium {
     static final boolean OWNER_BUILD = false; // owner APK flips this at build time only
     /** Plan lengths in calendar months, matching PLAN_NAMES. */
     static final int[] PLAN_MONTHS = {1, 6, 12};
-    static final String PRICE = "\u20B9100/month";
+    static final String PRICE = "\u20B999/month";
     /** Subscription plans: 1 month, 6 months, 1 year. */
     static final String[] PLAN_NAMES = {"1 month", "6 months", "1 year"};
-    static final String[] PLAN_PRICES = {"\u20B9100", "\u20B9499", "\u20B9899"};
-    static final String[] PLAN_NOTES = {"\u20B9100/month",
-            "\u2248\u20B983/month \u00B7 save \u20B9101",
-            "\u2248\u20B975/month \u00B7 save \u20B9301 \u00B7 Best value"};
+    static final String[] PLAN_PRICES = {"\u20B999", "\u20B9399", "\u20B9599"};
+    static final String[] PLAN_NOTES = {"\u20B999/month",
+            "\u2248\u20B967/month \u00B7 save \u20B9195",
+            "\u2248\u20B950/month \u00B7 save \u20B9589 \u00B7 Best value"};
 
     static int selectedPlan(SharedPreferences prefs) {
         int i = prefs == null ? 0 : prefs.getInt("premiumPlan", 0);

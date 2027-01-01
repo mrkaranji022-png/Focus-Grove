@@ -20,7 +20,7 @@ import android.widget.TextView;
  * check / cross marks. Original design in that spirit; no assets
  * or text copied from any other app.
  *
- * Plans: Rs 100 for 1 month, Rs 499 for 6 months, Rs 899 for
+ * Plans: Rs 99 for 1 month, Rs 399 for 6 months, Rs 599 for
  * 1 year. Real payment needs Google Play Billing and the owner's
  * Play developer account, which are not set up yet, so the gold
  * button opens a UPI app / QR for the chosen plan. Premium
@@ -46,8 +46,8 @@ public class PremiumActivity extends PageActivity {
 
     private static final String[] PLAN_TITLES = {"1 MONTH", "6 MONTHS", "1 YEAR"};
     private static final String[] PLAN_PER_MONTH = {
-            "\u20B9100 / month", "\u2248\u20B983 / month", "\u2248\u20B975 / month"};
-    private static final String[] PLAN_TAGS = {"", "Save \u20B9101", "Best value"};
+            "\u20B999 / month", "\u2248\u20B967 / month", "\u2248\u20B950 / month"};
+    private static final String[] PLAN_TAGS = {"", "Save \u20B9195", "Best value"};
 
     private String shownSignature = null;
 
@@ -121,9 +121,9 @@ public class PremiumActivity extends PageActivity {
             trial.setOnClickListener(v->{ if(Premium.startTrial(prefs)){
                 toast("3-day Premium trial started"); build(); }});
             hero.addView(trial);
-            hero.addView(center("One trial per phone. After 3 days Premium locks again until you buy a plan.",13,Ui.MUTED,false));
+            hero.addView(center("One trial per phone. After 3 days Premium locks again — keep your trees, themes and Strict Pro with any plan. 1 year is about \u20B91.6/day.",13,Ui.MUTED,false));
         } else if(Premium.isTrial(prefs)){
-            hero.addView(center("Free trial active. Enjoy Premium!",15,Ui.PRIMARY,true));
+            hero.addView(center("Free trial active. Enjoy Premium — your forest is growing!",15,Ui.PRIMARY,true));
         }
 
         // ---- Plan cards + big gold button ----
@@ -441,9 +441,9 @@ public class PremiumActivity extends PageActivity {
     }
 
     private int qrRes(int plan) {
-        return plan == 1 ? R.drawable.upi_qr_499
-                : plan == 2 ? R.drawable.upi_qr_899
-                : R.drawable.upi_qr_100;
+        return plan == 1 ? R.drawable.upi_qr_399
+                : plan == 2 ? R.drawable.upi_qr_599
+                : R.drawable.upi_qr_99;
     }
 
     private String amountLabel(int plan) {
@@ -456,8 +456,8 @@ public class PremiumActivity extends PageActivity {
     }
 
     private void payViaUpi(int plan) {
-        String amount = plan == 1 ? "499" : plan == 2 ? "899" : "100";
-        Uri uri = Uri.parse("upi://pay?pa=REDACTED"
+        String amount = plan == 1 ? "399" : plan == 2 ? "599" : "99";
+        Uri uri = Uri.parse("upi://pay?pa=REDACTED@upi"
                 + "&pn=" + Uri.encode("Focus Grove Premium")
                 + "&am=" + amount + "&cu=INR"
                 + "&tn=" + Uri.encode("Focus Grove Premium"));
